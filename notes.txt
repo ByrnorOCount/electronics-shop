@@ -189,6 +189,9 @@ AI chatbot support teaching demo products
 
 ci/cd
 clashing produce frontend notify user
-use both local generated and GHN for shipping
+use both local generated and GHN for shipping 
+(giaohangnhanh, https://developer.ghn.vn/en/docs/order/create, `GHN_API` already included in backend .env)
 improve chatbot: only remove chatbot stylization, dont remove product links aka [link](text); extend timeout limit and other ai limits
-chatbot ACTIVELY guide products (give an annoying "1" notif on the icon)
+chatbot ACTIVELY guide products (give an annoying "1" notif on the bottom right floating icon)
+finish the rest of the checklist.md
+perhaps add better location selection with an easy api that gives good info on vietnamese addresses

@@ -268,7 +268,7 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 - [x] Backend baseline: Vitest + Supertest for product/catalog routes, PostgreSQL queries, and checkout/order transactions.
 - [x] Add backend service tests for authentication, role authorization, cart/wishlist ownership, support-ticket access, shipping calculations, and admin/staff operations.
 - [ ] Expand backend tests to cover remaining routes, external integrations, and edge cases.
-- [ ] Frontend: React Testing Library + Cypress for E2E tests.
+- [ ] Frontend: React Testing Library + Cypress or Playwright for component and end-to-end tests.
 
 ---
 
@@ -276,7 +276,85 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 
 ---
 
-## 8. Future Scope / Advanced Features (Phase 2)
+## 8. Release Completion and Hardening (Phase 2)
+
+### **Cart, Stock, and Checkout**
+
+- [ ] Add a server-side checkout preflight that validates live cart quantities and stock in a transaction.
+- [ ] Lock product rows for add, update, cart-sync, and checkout stock checks.
+- [ ] Add a database constraint preventing negative product stock.
+- [ ] Add structured `409 Conflict` responses containing unavailable products and available quantities.
+- [ ] Add mixed-stock checkout UI for unavailable and partially available items.
+- [ ] Move unavailable items to wishlist or remove them with explicit user actions.
+- [ ] Redirect fully unavailable carts to products and show relevant alternatives.
+- [ ] Test simultaneous users, cart mutations, guest-cart sync, and mixed-stock checkout race cases.
+
+### **Vietnamese Addresses and GHN Shipping**
+
+- [ ] Replace the free-text-only address field with province, district, ward, street, recipient name, and phone selectors/inputs.
+- [ ] Add backend endpoints for provinces, districts, and wards.
+- [ ] Normalize and cache Vietnamese address provider results.
+- [ ] Create a shipping-provider interface for address lookup, fee calculation, shipment creation, cancellation, and tracking.
+- [ ] Implement the local fallback shipping provider.
+- [ ] Implement GHN production shipping with `GHN_API_TOKEN`, `GHN_SHOP_ID`, and provider address identifiers.
+- [ ] Recalculate and verify shipping on the server instead of trusting frontend totals.
+- [ ] Store provider, structured address, quote, fee, delivery estimate, and shipment identifiers with the order.
+- [ ] Add loading, retry, unavailable-provider, invalid-address, and fallback states to checkout.
+- [ ] Rotate the existing real GHN API key before release and keep credentials out of source control.
+- [ ] Test GHN success, timeout, 4xx/5xx, invalid address, unsupported parcel, shipment creation, cancellation, and fallback behavior.
+
+### **Stripe and Payment Resilience**
+
+- [ ] Make Stripe webhook processing idempotent by event/session ID.
+- [ ] Ensure stock decrement, order creation, payment details, and cart clearing succeed or roll back atomically.
+- [ ] Reject Stripe webhooks with missing or invalid signatures.
+- [ ] Add duplicate webhook delivery and partial-failure tests.
+- [ ] Improve the success page for waiting, confirmed, delayed webhook, and reconciliation states.
+- [ ] Preserve the cart until successful order confirmation and link delayed payments to order history/support.
+- [ ] Add a reconciliation workflow for paid sessions that cannot create an order due to stock conflict.
+
+### **Robust Social Login**
+
+- [ ] Register OAuth strategies once during application startup.
+- [ ] Generate and validate one-time OAuth `state` values and reject mismatched callbacks.
+- [ ] Move social account lookup, creation, and linking into transactions.
+- [ ] Lock and recover account rows safely during concurrent social logins.
+- [ ] Define and test verified-email account linking behavior for Google and Facebook.
+- [ ] Test provider races, placeholder emails, callback replay, state mismatch, and unique-constraint recovery.
+
+### **Chatbot Completion**
+
+- [ ] Keep all real `/products/:id` and support Markdown links while removing misleading answer styling.
+- [ ] Make chatbot timeout, predicted response length, and Ollama limits configurable.
+- [ ] Bound conversation history and enforce per-user or per-IP request limits.
+- [ ] Queue or limit concurrent Ollama requests and cancel abandoned streams.
+- [ ] Show Ollama/model/network startup diagnostics and record latency and failure metrics.
+- [ ] Recommend only current in-stock catalog alternatives when applicable.
+- [ ] Add an active chatbot attention badge, dismiss it after use, and persist dismissal locally.
+- [ ] Test malformed streams, empty output, Ollama timeout, real catalog IDs, links, and mobile behavior.
+
+### **Query Optimization and CI/CD**
+
+- [ ] Add migration-based indexes for cart, product, order, notification, support, category, and stock lookups.
+- [ ] Run `EXPLAIN ANALYZE` on representative product, order, cart, and notification queries.
+- [ ] Add a GitHub Actions backend workflow with PostgreSQL, migrations, and Vitest/Supertest.
+- [ ] Add a GitHub Actions frontend workflow with build and React Testing Library checks.
+- [ ] Add Playwright or Cypress customer and staff/admin smoke tests.
+- [ ] Require passing tests/builds in branch protection and upload failure artifacts.
+
+### **Release Documentation and Acceptance**
+
+- [ ] Document and test checkout, stock concurrency, GHN, Stripe, social login, and chatbot flows.
+- [ ] Add OpenAPI entries for all new or changed APIs.
+- [ ] Capture and describe screenshots for major customer, staff, and admin workflows.
+- [ ] Update the class and database diagrams.
+- [ ] Verify setup, migrations, test database, Stripe forwarding, and fresh-start behavior on Windows PowerShell.
+- [ ] Resolve remaining console/API errors and document known limitations or rollout steps.
+- [ ] Keep the detailed implementation and verification plan in `IMPLEMENTATION_PLAN.md`.
+
+---
+
+## 9. Future Scope / Advanced Features (Phase 2)
 
 This section lists tasks for future development cycles, based on the expanded requirements.
 
@@ -330,7 +408,7 @@ This section lists tasks for future development cycles, based on the expanded re
   - [x] Clearly say when the available information cannot answer a question.
   - [x] Offer a way to contact customer support when the chatbot cannot help.
 
-## 9. Quality-of-Life Improvements (Phase 2)
+## 10. Quality-of-Life Improvements (Phase 2)
 
 ### Customer Experience
 
