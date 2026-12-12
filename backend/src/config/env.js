@@ -52,6 +52,54 @@ const envVarsSchema = Joi.object()
       .positive()
       .default(25_000)
       .description("VND conversion rate used to display simulated shipping fees"),
+    SHIPPING_PROVIDER: Joi.string()
+      .valid("local", "ghn")
+      .default("local")
+      .description("Shipping provider used for checkout quotes"),
+    GHN_API_URL: Joi.string()
+      .uri()
+      .default("https://dev-online-gateway.ghn.vn/shiip/public-api")
+      .description("GHN API base URL"),
+    GHN_API_TOKEN: Joi.string()
+      .when("SHIPPING_PROVIDER", {
+        is: "ghn",
+        then: Joi.string().min(1).required(),
+        otherwise: Joi.string().allow("").optional(),
+      }),
+    GHN_SHOP_ID: Joi.string()
+      .when("SHIPPING_PROVIDER", {
+        is: "ghn",
+        then: Joi.string().min(1).required(),
+        otherwise: Joi.string().allow("").optional(),
+      }),
+    GHN_FROM_WARD_CODE: Joi.string().allow("").optional(),
+    GHN_FROM_ADDRESS: Joi.string().allow("").optional(),
+    GHN_FROM_WARD_ID_V2: Joi.number()
+      .integer()
+      .positive()
+      .empty("")
+      .default(Joi.ref("GHN_FROM_WARD_CODE"))
+      .when("SHIPPING_PROVIDER", {
+        is: "ghn",
+        then: Joi.number().integer().positive().required(),
+      }),
+    GHN_FROM_ADDRESS_V2: Joi.string()
+      .default(Joi.ref("GHN_FROM_ADDRESS"))
+      .when("SHIPPING_PROVIDER", {
+        is: "ghn",
+        then: Joi.string().min(1).required(),
+        otherwise: Joi.string().allow("").optional(),
+      }),
+    GHN_ENVIRONMENT: Joi.string()
+      .valid("development", "production")
+      .default("development"),
+    GHN_DEFAULT_WEIGHT_GRAMS: Joi.number()
+      .integer()
+      .positive()
+      .default(500),
+    GHN_DEFAULT_LENGTH_CM: Joi.number().integer().positive().default(20),
+    GHN_DEFAULT_WIDTH_CM: Joi.number().integer().positive().default(15),
+    GHN_DEFAULT_HEIGHT_CM: Joi.number().integer().positive().default(10),
   })
   .unknown();
 

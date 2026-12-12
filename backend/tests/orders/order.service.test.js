@@ -75,20 +75,50 @@ describe("order service", () => {
     });
     shippingService.getCartShippingFee.mockResolvedValue({
       shippingFeeUSD: 1.12,
+      shippingFeeVND: 28_000,
+      provider: "local",
+      zone: "local",
+      address: {
+        fullAddress: "123 Main St, Ward, Province",
+        recipientName: "Test Customer",
+        recipientPhone: "0912345678",
+        street: "123 Main St",
+        provinceId: 1000001,
+        provinceName: "Province",
+        wardId: 1003580,
+        wardName: "Ward",
+      },
     });
     orderModel.createOrderFromCartInTransaction.mockResolvedValue(createdOrder);
     orderModel.findOrderByIdWithItems.mockResolvedValue(completedOrder);
 
     await expect(
-      orderService.createCodOrder(10, "123 Main St", otp)
+      orderService.createCodOrder(
+        10,
+        {
+          recipientName: "Test Customer",
+          recipientPhone: "0912345678",
+          street: "123 Main St",
+          provinceId: 1000001,
+          wardId: 1003580,
+        },
+        otp
+      )
     ).resolves.toEqual(completedOrder);
+    expect(shippingService.getCartShippingFee).toHaveBeenCalledWith(
+      10,
+      expect.objectContaining({ wardId: 1003580 }),
+      "local"
+    );
     expect(orderModel.createOrderFromCartInTransaction).toHaveBeenCalledWith(
       10,
-      "123 Main St",
+      "123 Main St, Ward, Province",
       "cod",
       {},
       "local",
-      1.12
+      1.12,
+      expect.objectContaining({ wardId: 1003580 }),
+      expect.objectContaining({ provider: "local", shippingFeeVND: 28_000 })
     );
     expect(orderModel.clearUserOtp).toHaveBeenCalledWith(10);
     expect(orderModel.findOrderByIdWithItems).toHaveBeenCalledWith(8);

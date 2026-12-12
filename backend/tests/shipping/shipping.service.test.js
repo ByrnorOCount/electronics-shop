@@ -8,20 +8,43 @@ vi.mock("../../src/core/utils/currency.js", () => ({
   convertUSDtoVND: vi.fn(),
 }));
 
+vi.mock("../../src/modules/shipping/ghn.provider.js", () => ({
+  resolveAddress: vi.fn(),
+  getProvinces: vi.fn(),
+  getWardsByProvince: vi.fn(),
+  calculateFee: vi.fn(),
+  createShipment: vi.fn(),
+  cancelShipment: vi.fn(),
+  trackShipment: vi.fn(),
+}));
+
 import * as cartModel from "../../src/modules/cart/cart.model.js";
 import { convertUSDtoVND } from "../../src/core/utils/currency.js";
+import * as ghnProvider from "../../src/modules/shipping/ghn.provider.js";
 import { getCartShippingFee } from "../../src/modules/shipping/shipping.service.js";
 
 describe("shipping service", () => {
+  const address = {
+    recipientName: "Test Recipient",
+    recipientPhone: "0912345678",
+    street: "1 Test Street",
+    provinceId: 1000001,
+    wardId: 1003580,
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
+    ghnProvider.resolveAddress.mockResolvedValue({
+      ...address,
+      fullAddress: "1 Test Street, Test Ward, Test Province",
+    });
   });
 
   it("rejects an empty cart without calling shipping providers", async () => {
     cartModel.findByUserId.mockResolvedValue([]);
 
     await expect(
-      getCartShippingFee(7, "local")
+      getCartShippingFee(7, address, "local")
     ).rejects.toMatchObject({ statusCode: 400 });
     expect(convertUSDtoVND).not.toHaveBeenCalled();
   });
@@ -41,7 +64,7 @@ describe("shipping service", () => {
     convertUSDtoVND.mockImplementation(async (amount) => amount * 25_000);
 
     await expect(
-      getCartShippingFee(7, "nearby")
+      getCartShippingFee(7, address, "nearby")
     ).resolves.toMatchObject({
       zone: "nearby",
       zoneName: "Nearby province",
@@ -49,6 +72,7 @@ describe("shipping service", () => {
       shippingFeeUSD: 1.12,
       estimatedDelivery: "2–3 business days",
       chargeableWeightKg: 1,
+      provider: "local",
     });
   });
 
@@ -58,7 +82,7 @@ describe("shipping service", () => {
     ]);
     convertUSDtoVND.mockImplementation(async (amount) => amount * 25_000);
 
-    await expect(getCartShippingFee(7, "local")).resolves.toMatchObject({
+    await expect(getCartShippingFee(7, address, "local")).resolves.toMatchObject({
       shippingFeeVND: 20_000,
       chargeableWeightKg: 0.6,
     });
@@ -70,10 +94,35 @@ describe("shipping service", () => {
     ]);
     convertUSDtoVND.mockImplementation(async (amount) => amount * 25_000);
 
-    await expect(getCartShippingFee(7, "local")).resolves.toMatchObject({
+    await expect(getCartShippingFee(7, address, "local")).resolves.toMatchObject({
       shippingFeeVND: 32_000,
       shippingFeeUSD: 1.28,
       chargeableWeightKg: 1.8,
     });
+  });
+
+  it("uses the GHN provider result when GHN is selected", async () => {
+    const env = await import("../../src/config/env.js");
+    const previousProvider = env.default.SHIPPING_PROVIDER;
+    env.default.SHIPPING_PROVIDER = "ghn";
+    cartModel.findByUserId.mockResolvedValue([
+      { product_id: 1, quantity: 1, price: 10 },
+    ]);
+    const quote = {
+      provider: "ghn",
+      shippingFeeVND: 22000,
+      shippingFeeUSD: 0.88,
+    };
+    ghnProvider.calculateFee.mockResolvedValue(quote);
+
+    try {
+      await expect(getCartShippingFee(7, address)).resolves.toEqual(quote);
+      expect(ghnProvider.calculateFee).toHaveBeenCalledWith(
+        expect.any(Array),
+        address
+      );
+    } finally {
+      env.default.SHIPPING_PROVIDER = previousProvider;
+    }
   });
 });

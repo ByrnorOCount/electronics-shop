@@ -24,7 +24,9 @@ export const createOrderFromCart = async (
   paymentDetails = {},
   deliveryZone = null,
   shippingFeeUSD = 0,
-  trx
+  trx,
+  shippingAddressDetails = null,
+  shippingQuote = null
 ) => {
   logger.info("Attempting to create order from cart within transaction.", {
     userId,
@@ -86,6 +88,9 @@ export const createOrderFromCart = async (
       user_id: userId,
       total_amount: totalAmount,
       shipping_address: shippingAddress,
+      shipping_address_details: shippingAddressDetails,
+      shipping_quote: shippingQuote,
+      shipping_provider: shippingQuote?.provider || "local",
       payment_method: paymentMethod,
       payment_details: JSON.stringify(paymentDetails),
       shipping_fee: shippingFeeUSD,
