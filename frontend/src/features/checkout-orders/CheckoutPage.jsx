@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import CartSummary from "../cart/components/CartSummary";
 import Button from "../../components/ui/Button";
 import toast from "react-hot-toast";
 import Spinner from "../../components/ui/Spinner";
 import { useOrderActions } from "./useOrderActions";
-import { shippingService } from "../../api";
+import { shippingService, orderService } from "../../api";
 import { useAppSelector } from "../../store/hooks";
+import { useCartActions } from "../cart/useCartActions";
 
 const deliveryZones = [
   { id: "local", label: "Same city" },
@@ -23,7 +25,10 @@ export default function CheckoutPage() {
   const [quoteAttempt, setQuoteAttempt] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("cod"); // 'cod', 'stripe'
   const [otp, setOtp] = useState("");
+  const [unavailableItems, setUnavailableItems] = useState([]);
   const cartItems = useAppSelector((state) => state.cart.items);
+  const navigate = useNavigate();
+  const { removeItem, saveForLater } = useCartActions();
 
   const {
     createOrder,
@@ -67,8 +72,42 @@ export default function CheckoutPage() {
     };
   }, [zone, cartItems, quoteAttempt]);
 
+  useEffect(() => {
+    let active = true;
+    if (cartItems.length === 0) {
+      setUnavailableItems([]);
+      return () => {
+        active = false;
+      };
+    }
+
+    orderService
+      .preflightCheckout(zone)
+      .then((result) => {
+        if (active) setUnavailableItems(result.unavailableItems || []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        const details = err.response?.data?.details;
+        const unavailable = details?.unavailableItems || [];
+        setUnavailableItems(unavailable);
+        if (details?.allUnavailable) {
+          toast.error("All items in your cart are currently unavailable.");
+          navigate("/products");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [zone, cartItems, navigate]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (unavailableItems.length > 0) {
+      toast.error("Resolve unavailable items before placing your order.");
+      return;
+    }
     if (!shippingAddress) {
       toast.error("Shipping address is required.");
       return;
@@ -120,6 +159,59 @@ export default function CheckoutPage() {
               required
             />
           </div>
+
+          {unavailableItems.length > 0 && (
+            <div className="border border-amber-300 bg-amber-50 rounded-md p-4">
+              <h2 className="text-lg font-semibold text-amber-900">
+                Some items need your attention
+              </h2>
+              <p className="text-sm text-amber-800 mb-3">
+                Available items remain in your cart. Resolve these items before continuing.
+              </p>
+              <div className="space-y-3">
+                {unavailableItems.map((unavailable) => {
+                  const cartItem = cartItems.find(
+                    (item) => item.id === unavailable.productId
+                  );
+                  return (
+                    <div
+                      key={unavailable.productId}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
+                    >
+                      <div>
+                        <strong>{unavailable.name}</strong>
+                        <span className="block text-amber-800">
+                          {unavailable.status === "out_of_stock"
+                            ? "Out of stock"
+                            : `Only ${unavailable.availableQuantity} available; ${unavailable.requestedQuantity} requested`}
+                        </span>
+                      </div>
+                      {cartItem && (
+                        <div className="flex gap-3">
+                          {cartItem.cartItemId && (
+                            <button
+                              type="button"
+                              onClick={() => saveForLater(cartItem)}
+                              className="text-indigo-700 underline"
+                            >
+                              Move to wishlist
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => removeItem(cartItem)}
+                            className="text-red-700 underline"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div>
             <label

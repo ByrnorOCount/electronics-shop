@@ -9,10 +9,11 @@ class ApiError extends Error {
    * @param {boolean} [isOperational=true] - A flag to distinguish operational errors from programming errors.
    * @param {string} [stack=''] - The error stack trace.
    */
-  constructor(statusCode, message, isOperational = true, stack = "") {
+  constructor(statusCode, message, isOperational = true, stack = "", details = undefined) {
     super(message);
     this.statusCode = statusCode;
     this.isOperational = isOperational;
+    this.details = details;
     if (stack) {
       this.stack = stack;
     } else {

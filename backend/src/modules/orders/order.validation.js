@@ -24,6 +24,12 @@ export const createPaymentSession = {
   }),
 };
 
+export const preflight = {
+  body: Joi.object({
+    zone: deliveryZone,
+  }),
+};
+
 export const getOrders = {
   // No validation needed for this route
 };

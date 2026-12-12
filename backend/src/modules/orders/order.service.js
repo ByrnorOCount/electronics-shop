@@ -121,13 +121,26 @@ export const createOnlinePaymentSession = async (
   shippingAddress,
   zone = "local"
 ) => {
-  const cartItems = await cartModel.findByUserId(userId);
-  if (cartItems.length === 0) {
+  const preflight = await orderModel.preflightCartInTransaction(userId);
+  if (preflight.cartItems.length === 0) {
     throw new ApiError(
       httpStatus.BAD_REQUEST,
       "Cannot create payment with an empty cart."
     );
   }
+  if (preflight.unavailableItems.length > 0) {
+    throw new ApiError(
+      httpStatus.CONFLICT,
+      "One or more cart items are unavailable.",
+      true,
+      "",
+      {
+        unavailableItems: preflight.unavailableItems,
+        allUnavailable: preflight.allUnavailable,
+      }
+    );
+  }
+  const cartItems = preflight.cartItems;
 
   const paymentHandler = paymentStrategies[paymentMethod];
   if (!paymentHandler) {
@@ -168,6 +181,23 @@ export const createCodOrder = async (
 
   if (!isOtpValid || isOtpExpired) {
     throw new ApiError(httpStatus.BAD_REQUEST, "Invalid or expired OTP.");
+  }
+
+  const preflight = await orderModel.preflightCartInTransaction(userId);
+  if (preflight.cartItems.length === 0) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Cannot create order with an empty cart.");
+  }
+  if (preflight.unavailableItems.length > 0) {
+    throw new ApiError(
+      httpStatus.CONFLICT,
+      "One or more cart items are unavailable.",
+      true,
+      "",
+      {
+        unavailableItems: preflight.unavailableItems,
+        allUnavailable: preflight.allUnavailable,
+      }
+    );
   }
 
   const shippingQuote = await shippingService.getCartShippingFee(userId, zone);
@@ -221,6 +251,30 @@ export const createOrderInTransaction = (
  */
 export const getOrdersForUser = (userId) => {
   return orderModel.findOrdersByUserIdWithItems(userId);
+};
+
+export const preflightCheckout = async (userId, zone = "local") => {
+  const preflight = await orderModel.preflightCartInTransaction(userId);
+  if (preflight.cartItems.length === 0) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Cannot preflight an empty cart.");
+  }
+
+  const shippingQuote = await shippingService.getCartShippingFee(userId, zone);
+  const result = {
+    unavailableItems: preflight.unavailableItems,
+    allUnavailable: preflight.allUnavailable,
+    shippingQuote,
+  };
+  if (preflight.unavailableItems.length > 0) {
+    throw new ApiError(
+      httpStatus.CONFLICT,
+      "One or more cart items are unavailable.",
+      true,
+      "",
+      result
+    );
+  }
+  return result;
 };
 
 /**

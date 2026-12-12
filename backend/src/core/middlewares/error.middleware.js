@@ -41,6 +41,7 @@ export const errorHandler = (err, req, res, next) => {
     success: false,
     statusCode,
     message,
+    ...(err.details && { details: err.details }),
     ...(env.NODE_ENV === "development" && { stack: err.stack }),
   };
 

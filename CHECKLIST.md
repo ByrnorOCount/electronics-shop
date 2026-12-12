@@ -280,14 +280,14 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 
 ### **Cart, Stock, and Checkout**
 
-- [ ] Add a server-side checkout preflight that validates live cart quantities and stock in a transaction.
-- [ ] Lock product rows for add, update, cart-sync, and checkout stock checks.
-- [ ] Add a database constraint preventing negative product stock.
-- [ ] Add structured `409 Conflict` responses containing unavailable products and available quantities.
-- [ ] Add mixed-stock checkout UI for unavailable and partially available items.
-- [ ] Move unavailable items to wishlist or remove them with explicit user actions.
-- [ ] Redirect fully unavailable carts to products and show relevant alternatives.
-- [ ] Test simultaneous users, cart mutations, guest-cart sync, and mixed-stock checkout race cases.
+- [x] Add a server-side checkout preflight that validates live cart quantities and stock in a transaction.
+- [x] Lock product rows for add, update, cart-sync, and checkout stock checks.
+- [x] Add a database constraint preventing negative product stock.
+- [x] Add structured `409 Conflict` responses containing unavailable products and available quantities.
+- [x] Add mixed-stock checkout UI for unavailable and partially available items.
+- [x] Move unavailable items to wishlist or remove them with explicit user actions.
+- [x] Redirect fully unavailable carts to products and show relevant alternatives.
+- [x] Test simultaneous users, cart mutations, guest-cart sync, and mixed-stock checkout race cases.
 
 ### **Vietnamese Addresses and GHN Shipping**
 

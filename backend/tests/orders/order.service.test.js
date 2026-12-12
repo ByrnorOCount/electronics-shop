@@ -6,6 +6,7 @@ vi.mock("../../src/modules/orders/order.model.js", () => ({
   createOrderFromCartInTransaction: vi.fn(),
   findOrderByIdWithItems: vi.fn(),
   findUserById: vi.fn(),
+  preflightCartInTransaction: vi.fn(),
 }));
 
 vi.mock("../../src/modules/cart/cart.model.js", () => ({
@@ -27,7 +28,11 @@ describe("order service", () => {
   });
 
   it("does not start online checkout for an empty cart", async () => {
-    cartModel.findByUserId.mockResolvedValue([]);
+    orderModel.preflightCartInTransaction.mockResolvedValue({
+      cartItems: [],
+      unavailableItems: [],
+      allUnavailable: false,
+    });
 
     await expect(
       orderService.createOnlinePaymentSession("stripe", 10, "123 Main St")
@@ -40,6 +45,11 @@ describe("order service", () => {
     orderModel.findUserById.mockResolvedValue({
       otp_hash: otpHash,
       otp_expires: new Date(Date.now() - 60_000),
+    });
+    orderModel.preflightCartInTransaction.mockResolvedValue({
+      cartItems: [{ product_id: 2, quantity: 1 }],
+      unavailableItems: [],
+      allUnavailable: false,
     });
 
     await expect(
@@ -57,6 +67,11 @@ describe("order service", () => {
     orderModel.findUserById.mockResolvedValue({
       otp_hash: otpHash,
       otp_expires: new Date(Date.now() + 60_000),
+    });
+    orderModel.preflightCartInTransaction.mockResolvedValue({
+      cartItems: [{ product_id: 2, quantity: 1 }],
+      unavailableItems: [],
+      allUnavailable: false,
     });
     shippingService.getCartShippingFee.mockResolvedValue({
       shippingFeeUSD: 1.12,

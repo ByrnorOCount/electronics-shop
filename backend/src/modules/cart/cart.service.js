@@ -21,47 +21,17 @@ export const getCartByUserId = async (userId) => {
  * @returns {Promise<{item: object, wasCreated: boolean}>}
  */
 export const addItemToCart = async (userId, productId, quantity) => {
-  const product = await productModel.findById(productId);
-  if (!product) {
-    throw new ApiError(httpStatus.NOT_FOUND, "Product not found.");
-  }
-
-  const existingItem = await cartModel.findOne(userId, productId);
-  const requestedQuantity = existingItem
-    ? existingItem.quantity + quantity
-    : quantity;
-
-  // Check stock before any database operation.
-  if (product.stock === 0) {
+  const result = await cartModel.addInTransaction(userId, productId, quantity);
+  if (result.error) {
     throw new ApiError(
-      httpStatus.CONFLICT,
-      `'${product.name}' is out of stock.`
+      result.error.status,
+      result.error.message,
+      true,
+      "",
+      result.error.details
     );
   }
-
-  if (product.stock < requestedQuantity) {
-    throw new ApiError(
-      httpStatus.CONFLICT,
-      `Only ${product.stock} of '${product.name}' left in stock. You cannot add ${requestedQuantity} to your cart.`
-    );
-  }
-
-  if (existingItem) {
-    const [updatedItem] = await cartModel.update(
-      existingItem.id,
-      requestedQuantity,
-      userId
-    );
-    const itemWithDetails = await cartModel.findById(updatedItem.id);
-    // The item details from findById don't include stock, so we add it back for consistency.
-    itemWithDetails.stock = product.stock;
-    return { item: itemWithDetails, wasCreated: false };
-  } else {
-    const newItem = await cartModel.create(userId, productId, quantity);
-    const itemWithDetails = await cartModel.findById(newItem.id);
-    itemWithDetails.stock = product.stock;
-    return { item: itemWithDetails, wasCreated: true };
-  }
+  return result;
 };
 
 /**
@@ -72,44 +42,17 @@ export const addItemToCart = async (userId, productId, quantity) => {
  * @returns {Promise<object>}
  */
 export const updateCartItem = async (userId, itemId, quantity) => {
-  // We need to get the product details to check stock.
-  const item = await cartModel.findById(itemId);
-  if (!item) {
-    throw new ApiError(httpStatus.NOT_FOUND, "Cart item not found.");
-  }
-
-  const product = await productModel.findById(item.product_id);
-  if (!product) {
-    // This case is unlikely if the cart item exists, but it's good practice.
-    throw new ApiError(httpStatus.NOT_FOUND, "Associated product not found.");
-  }
-
-  // Check stock before updating.
-  if (product.stock === 0) {
+  const result = await cartModel.updateInTransaction(userId, itemId, quantity);
+  if (result.error) {
     throw new ApiError(
-      httpStatus.CONFLICT,
-      `'${product.name}' is now out of stock. Please remove it from your cart.`
+      result.error.status,
+      result.error.message,
+      true,
+      "",
+      result.error.details
     );
   }
-
-  if (product.stock < quantity) {
-    throw new ApiError(
-      httpStatus.CONFLICT,
-      `Only ${product.stock} of '${product.name}' left in stock. You cannot set quantity to ${quantity}.`
-    );
-  }
-
-  const [updatedItem] = await cartModel.update(itemId, quantity, userId);
-  if (!updatedItem) {
-    throw new ApiError(
-      httpStatus.NOT_FOUND,
-      "Cart item not found or you do not have permission to update it."
-    );
-  }
-  // Return the full item details including the latest stock.
-  const itemWithDetails = await cartModel.findById(updatedItem.id);
-  itemWithDetails.stock = product.stock;
-  return itemWithDetails;
+  return result.item;
 };
 
 /**
@@ -152,7 +95,16 @@ export const syncUserCart = async (userId, body) => {
   logger.info(
     `Replacing cart for user ID: ${userId} with ${itemsToSync.length} items.`
   );
-  await cartModel.replace(userId, itemsToSync);
+  const syncResult = await cartModel.replaceInTransaction(userId, itemsToSync);
+  if (syncResult.unavailableItems.length > 0) {
+    throw new ApiError(
+      httpStatus.CONFLICT,
+      "One or more items in the cart exceed live stock.",
+      true,
+      "",
+      { unavailableItems: syncResult.unavailableItems }
+    );
+  }
   const updatedCart = await cartModel.findByUserId(userId);
   return updatedCart;
 };

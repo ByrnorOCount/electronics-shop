@@ -6,6 +6,9 @@ vi.mock("../../src/modules/cart/cart.model.js", () => ({
   findOne: vi.fn(),
   remove: vi.fn(),
   update: vi.fn(),
+  addInTransaction: vi.fn(),
+  updateInTransaction: vi.fn(),
+  replaceInTransaction: vi.fn(),
 }));
 
 vi.mock("../../src/modules/products/product.model.js", () => ({
@@ -26,12 +29,13 @@ describe("cart service", () => {
   });
 
   it("rejects adding more than available stock", async () => {
-    productModel.findById.mockResolvedValue({
-      id: 2,
-      name: "Laptop",
-      stock: 3,
+    cartModel.addInTransaction.mockResolvedValue({
+      error: {
+        status: 409,
+        message: "Only 3 of 'Laptop' left in stock.",
+        details: { unavailableItems: [{ productId: 2, name: "Laptop", requestedQuantity: 4, availableQuantity: 3, status: "insufficient_stock" }] },
+      },
     });
-    cartModel.findOne.mockResolvedValue({ id: 5, quantity: 2 });
 
     await expect(addItemToCart(10, 2, 2)).rejects.toMatchObject({
       statusCode: 409,
@@ -41,22 +45,14 @@ describe("cart service", () => {
   });
 
   it("updates a cart item only for its owner", async () => {
-    cartModel.findById.mockResolvedValue({
-      id: 5,
-      product_id: 2,
-      quantity: 1,
+    cartModel.updateInTransaction.mockResolvedValue({
+      error: { status: 404, message: "Cart item not found or you do not have permission to update it." },
     });
-    productModel.findById.mockResolvedValue({
-      id: 2,
-      name: "Laptop",
-      stock: 5,
-    });
-    cartModel.update.mockResolvedValue([]);
 
     await expect(updateCartItem(99, 5, 2)).rejects.toMatchObject({
       statusCode: 404,
     });
-    expect(cartModel.update).toHaveBeenCalledWith(5, 2, 99);
+    expect(cartModel.updateInTransaction).toHaveBeenCalledWith(99, 5, 2);
   });
 
   it("rejects removing a cart item owned by someone else", async () => {
@@ -69,12 +65,13 @@ describe("cart service", () => {
   });
 
   it("rejects adding items when the product is out of stock", async () => {
-    productModel.findById.mockResolvedValue({
-      id: 2,
-      name: "Laptop",
-      stock: 0,
+    cartModel.addInTransaction.mockResolvedValue({
+      error: {
+        status: 409,
+        message: "'Laptop' is out of stock.",
+        details: { unavailableItems: [{ productId: 2, name: "Laptop", requestedQuantity: 1, availableQuantity: 0, status: "out_of_stock" }] },
+      },
     });
-    cartModel.findOne.mockResolvedValue(undefined);
 
     await expect(addItemToCart(10, 2, 1)).rejects.toMatchObject({
       statusCode: 409,

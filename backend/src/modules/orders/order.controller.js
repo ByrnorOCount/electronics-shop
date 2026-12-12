@@ -52,6 +52,18 @@ export const createPaymentSession = async (req, res, next) => {
   }
 };
 
+export const preflightCheckout = async (req, res, next) => {
+  try {
+    const result = await orderService.preflightCheckout(
+      req.user.id,
+      req.body.zone || "local"
+    );
+    res.status(httpStatus.OK).json(new ApiResponse(httpStatus.OK, result));
+  } catch (error) {
+    next(error);
+  }
+};
+
 /**
  * Create a new order from the user's cart.
  * @route POST /api/orders (for Cash on Delivery)

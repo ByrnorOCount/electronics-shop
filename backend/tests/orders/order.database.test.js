@@ -167,4 +167,46 @@ describe("order transactions with PostgreSQL", () => {
     expect(orders).toHaveLength(1);
     expect(remainingCartItems).toHaveLength(1);
   });
+
+  it("preflights mixed-stock carts with structured unavailable items", async () => {
+    const [availableProduct] = await db("products")
+      .insert({
+        name: `Available Product ${userId}`,
+        price: 10,
+        stock: 2,
+      })
+      .returning(["id"]);
+    await db("cart_items").insert([
+      { user_id: userId, product_id: productId, quantity: 2 },
+      { user_id: userId, product_id: availableProduct.id, quantity: 1 },
+    ]);
+    await db("products").where({ id: productId }).update({ stock: 1 });
+
+    const { preflightCartInTransaction } =
+      await import("../../src/modules/orders/order.model.js");
+    const preflight = await preflightCartInTransaction(userId);
+
+    expect(preflight.unavailableItems).toEqual([
+      expect.objectContaining({
+        productId,
+        requestedQuantity: 2,
+        availableQuantity: 1,
+        status: "insufficient_stock",
+      }),
+    ]);
+    expect(preflight.allUnavailable).toBe(false);
+  });
+
+  it("rejects negative stock and cart quantities at the database constraint level", async () => {
+    await expect(
+      db("products").where({ id: productId }).update({ stock: -1 })
+    ).rejects.toBeTruthy();
+    await expect(
+      db("cart_items").insert({
+        user_id: userId,
+        product_id: productId,
+        quantity: 0,
+      })
+    ).rejects.toBeTruthy();
+  });
 });

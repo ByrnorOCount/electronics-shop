@@ -5,6 +5,7 @@ import {
   getOrders,
   generateCheckoutOtp,
   createPaymentSession,
+  preflightCheckout,
   handlePaymentWebhook,
 } from "./order.controller.js";
 import {
@@ -37,6 +38,11 @@ orderRouter
 orderRouter.get("/by-session/:sessionId", getOrderBySessionId);
 
 orderRouter.post("/generate-otp", generateCheckoutOtp);
+orderRouter.post(
+  "/preflight",
+  validate(orderValidation.preflight),
+  preflightCheckout
+);
 orderRouter.post(
   "/create-payment-session",
   validate(orderValidation.createPaymentSession),

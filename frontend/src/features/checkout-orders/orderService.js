@@ -59,12 +59,18 @@ const getOrderBySessionId = async (sessionId) => {
   return response.data.data;
 };
 
+const preflightCheckout = async (zone = "local") => {
+  const response = await api.post("/orders/preflight", { zone });
+  return response.data.data;
+};
+
 const orderService = {
   generateOtp,
   createCodOrder,
   createPaymentSession,
   getOrderHistory,
   getOrderBySessionId,
+  preflightCheckout,
 };
 
 export default orderService;
