@@ -54,4 +54,10 @@
 - Focused backend verification passed: 4 test files, 16 tests covering GHN address normalization/cache, ward/province ownership, GHN/local quotes, parcel limits, order behavior, shipment creation, tracking, and cancellation handling.
 - Frontend production build passed. Vite emitted the existing large-chunk size warning.
 - VS Code had no registered test controller, so the repository's configured npm scripts were used after approval.
-- Live GHN staging quote/order/shipment testing was not performed. Checklist items for staging acceptance and rotating any previously exposed key remain open until applicable.
+- A live GHN staging quote was verified on-site on 2026-12-12. Order creation and the GHN shipment lifecycle remain untested. Checklist items for those steps and rotating any previously exposed key remain open until applicable.
+
+### On-site checkout check
+- On 2026-12-12, tested the open checkout page with dummy recipient data and did not submit an order.
+- GHN provinces loaded; selecting Hồ Chí Minh enabled the ward selector. Phường Thủ Đức resolved to ward ID `1003580`.
+- The first page session returned a local estimate because it was still using the prior server configuration. After the user confirmed `SHIPPING_PROVIDER=ghn` and restarted the backend, a new quote request returned HTTP 200 from GHN with `20,900 VND`, service `Hàng nhẹ`, and a `1.5 kg` parcel.
+- The form was cleared afterward. No order was submitted and no shipment was created, so COD/Stripe order persistence and staff shipment creation/tracking/cancellation still need testing.

@@ -299,7 +299,7 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 - [x] Add checkout loading, retry, invalid-address, provider-error, and quote display states; frontend production build passes.
 - [x] Document staging credentials, Windows migration/setup, default parcel assumptions, and manual GHN staging verification.
 - [x] Run focused backend shipping/order/staff tests (4 files, 16 tests passed) and frontend production build.
-- [ ] Manually verify staging quote and shipment lifecycle with the user's GHN shop before relying on live carrier behavior.
+- [ ] Manually verify staging order creation and shipment lifecycle with the user's GHN shop; a live staging quote was verified on-site on 2026-12-12.
 - [ ] Rotate any GHN key previously exposed and keep all credentials out of source control.
 
 ### **Stripe and Payment Resilience**
