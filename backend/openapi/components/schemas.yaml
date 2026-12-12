@@ -173,7 +173,10 @@ Order:
       type: number
     shipping_fee:
       type: number
-      description: Server-calculated simulated shipping fee in USD.
+      description: Server-calculated shipping fee in USD.
+    shipping_provider:
+      type: string
+      enum: [ghn, local]
     delivery_zone:
       type: string
       enum: [local, nearby, regional, remote]
@@ -181,6 +184,34 @@ Order:
       type: string
     shipping_address:
       type: string
+    shipping_address_details:
+      $ref: "#/ShippingAddress"
+    shipping_quote:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum: [ghn, local]
+        shippingFeeVND:
+          type: number
+        shippingFeeUSD:
+          type: number
+        serviceTypeId:
+          type: integer
+          nullable: true
+        serviceName:
+          type: string
+          nullable: true
+    ghn_order_code:
+      type: string
+      nullable: true
+    ghn_status:
+      type: string
+      nullable: true
+    estimated_delivery:
+      type: string
+      format: date-time
+      nullable: true
     created_at:
       type: string
       format: date-time
@@ -191,11 +222,10 @@ Order:
 
 CreateOrderRequest:
   type: object
-  required: [shippingAddress, paymentMethod, otp]
+  required: [address, paymentMethod, otp]
   properties:
-    shippingAddress:
-      type: string
-      description: The full shipping address for the order.
+    address:
+      $ref: "#/ShippingAddressRequest"
     zone:
       type: string
       enum: [local, nearby, regional, remote]
@@ -212,21 +242,49 @@ CreateOrderRequest:
 
 CreatePaymentSessionRequest:
   type: object
-  required: [paymentMethod, shippingAddress]
+  required: [paymentMethod, address]
   properties:
     paymentMethod:
       type: string
       description: The online payment provider to use.
       enum: [stripe]
       example: stripe
-    shippingAddress:
-      type: string
-      description: The full shipping address for the order.
+    address:
+      $ref: "#/ShippingAddressRequest"
     zone:
       type: string
       enum: [local, nearby, regional, remote]
       default: local
       description: Local simulated delivery area; fee is recalculated by the server.
+
+ShippingAddressRequest:
+  type: object
+  required: [recipientName, recipientPhone, street, provinceId, wardId]
+  properties:
+    recipientName:
+      type: string
+    recipientPhone:
+      type: string
+    street:
+      type: string
+    provinceId:
+      type: integer
+    wardId:
+      type: integer
+
+ShippingAddress:
+  allOf:
+    - $ref: "#/ShippingAddressRequest"
+    - type: object
+      properties:
+        provinceName:
+          type: string
+        wardName:
+          type: string
+        fullAddress:
+          type: string
+        isNewAddress:
+          type: boolean
 
 SupportTicket:
   type: object

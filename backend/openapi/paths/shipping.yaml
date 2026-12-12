@@ -1,8 +1,59 @@
+"shipping/provider":
+  get:
+    summary: Get the configured shipping quote provider
+    operationId: getShippingProvider
+    tags: [Orders]
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: The configured quote provider (`ghn` or `local`).
+
+"shipping/provinces":
+  get:
+    summary: List GHN's current two-level provinces
+    operationId: getShippingProvinces
+    tags: [Orders]
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Normalized GHN provinces.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+
+"shipping/provinces/{provinceId}/wards":
+  get:
+    summary: List wards in a GHN province
+    operationId: getShippingWards
+    tags: [Orders]
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: provinceId
+        required: true
+        schema:
+          type: integer
+    responses:
+      "200":
+        description: Normalized active wards with their parent province ID.
+
 "shipping/calculate-fee":
   post:
-    summary: Calculate a local simulated shipping quote
-    description: Calculates a deterministic estimate from the selected delivery zone and chargeable parcel weight. No external carrier is contacted.
-    operationId: calculateLocalShippingQuote
+    summary: Calculate a server-authoritative shipping quote
+    description: Validates the selected new-format province and ward against GHN master data, then calculates a GHN quote or an explicitly configured local estimate.
+    operationId: calculateShippingQuote
     tags:
       - Orders
     security:
@@ -13,14 +64,16 @@
         application/json:
           schema:
             type: object
-            required: [zone]
+            required: [address]
             properties:
+              address:
+                $ref: "../components/schemas.yaml#/ShippingAddressRequest"
               zone:
                 type: string
                 enum: [local, nearby, regional, remote]
     responses:
       "200":
-        description: Simulated shipping fee and delivery estimate.
+        description: Shipping fee, provider and parcel summary.
         content:
           application/json:
             schema:
@@ -30,9 +83,30 @@
                   type: number
                 shippingFeeVND:
                   type: number
+                provider:
+                  type: string
+                  enum: [ghn, local]
+                serviceTypeId:
+                  type: integer
+                  nullable: true
+                serviceName:
+                  type: string
+                  nullable: true
                 chargeableWeightKg:
                   type: number
+                parcel:
+                  type: object
+                  properties:
+                    weight:
+                      type: integer
+                    length:
+                      type: integer
+                    width:
+                      type: integer
+                    height:
+                      type: integer
                 estimatedDelivery:
                   type: string
+                  nullable: true
       "400":
         description: Invalid zone or empty cart.

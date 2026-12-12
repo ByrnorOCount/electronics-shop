@@ -65,6 +65,12 @@ paths:
   /orders/generate-otp: { $ref: "./paths/orders.yaml#/orders~1generate-otp" }
   /orders/create-payment-session:
     { $ref: "./paths/orders.yaml#/orders~1create-payment-session" }
+  /shipping/provider:
+    { $ref: "./paths/shipping.yaml#/shipping~1provider" }
+  /shipping/provinces:
+    { $ref: "./paths/shipping.yaml#/shipping~1provinces" }
+  "/shipping/provinces/{provinceId}/wards":
+    { $ref: "./paths/shipping.yaml#/shipping~1provinces~1{provinceId}~1wards" }
   /shipping/calculate-fee:
     { $ref: "./paths/shipping.yaml#/shipping~1calculate-fee" }
   # Notifications
@@ -84,6 +90,10 @@ paths:
   "/staff/products/{id}": { $ref: "./paths/staff.yaml#/staff~1products~1{id}" }
   /staff/orders: { $ref: "./paths/staff.yaml#/staff~1orders" }
   "/staff/orders/{id}": { $ref: "./paths/staff.yaml#/staff~1orders~1{id}" }
+  "/staff/orders/{id}/shipment":
+    { $ref: "./paths/staff.yaml#/staff~1orders~1{id}~1shipment" }
+  "/staff/orders/{id}/shipment/cancel":
+    { $ref: "./paths/staff.yaml#/staff~1orders~1{id}~1shipment~1cancel" }
   /staff/support-tickets: { $ref: "./paths/staff.yaml#/staff~1support-tickets" }
   "/staff/support-tickets/{ticketId}/reply":
     { $ref: "./paths/staff.yaml#/staff~1support-tickets~1{ticketId}~1reply" }

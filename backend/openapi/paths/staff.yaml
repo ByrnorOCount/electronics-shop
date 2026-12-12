@@ -153,6 +153,73 @@
       "404":
         description: Order not found.
 
+"staff/orders/{id}/shipment":
+  post:
+    summary: Create a GHN shipment for an order
+    operationId: staffCreateGhnShipment
+    tags: [Staff]
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    responses:
+      "201":
+        description: GHN shipment created and tracking code stored.
+      "409":
+        description: Order is not eligible for GHN shipment creation.
+  get:
+    summary: Refresh GHN shipment tracking status
+    operationId: staffTrackGhnShipment
+    tags: [Staff]
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    responses:
+      "200":
+        description: Latest GHN status stored on the order.
+      "404":
+        description: Order not found.
+
+"staff/orders/{id}/shipment/cancel":
+  post:
+    summary: Cancel a GHN shipment before pickup
+    operationId: staffCancelGhnShipment
+    tags: [Staff]
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [reasonCode]
+            properties:
+              reasonCode:
+                type: string
+              reason:
+                type: string
+    responses:
+      "200":
+        description: GHN shipment cancelled.
+      "409":
+        description: GHN cannot cancel after pickup.
+
 "staff/support-tickets":
   get:
     summary: Get all support tickets
