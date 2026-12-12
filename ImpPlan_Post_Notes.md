@@ -33,6 +33,7 @@
 
 ### Implementation notes
 - Checkout now uses GHN's current two-level address structure: province, ward, street, recipient name, and phone. There is no district selector in the new address system.
+- The example environment selects GHN staging to match this project's current integration; credentials and pickup details remain placeholders and must be filled in the private `.env`.
 - Backend routes provide GHN provinces, wards for a province, the configured quote provider, and server-calculated shipping quotes. Province/ward catalog data is cached, and address IDs are verified together server-side.
 - `SHIPPING_PROVIDER=local` keeps local simulated pricing; `SHIPPING_PROVIDER=ghn` calls the GHN staging fee APIs. The GHN catalog is still used for address selection with either quote provider, so token/shop settings are needed for checkout addresses.
 - GHN quote and address details are saved with the order. Staff explicitly create a shipment after order acceptance and can refresh tracking or cancel it. A shipment is not automatically created during customer checkout.

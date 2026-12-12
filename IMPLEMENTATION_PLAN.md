@@ -175,7 +175,7 @@ The frontend must send address identifiers, not an editable final fee. The backe
 Add to `backend/.env.example` only, never to source control:
 
 ```text
-SHIPPING_PROVIDER=local
+SHIPPING_PROVIDER=ghn
 GHN_API_URL=https://dev-online-gateway.ghn.vn/shiip/public-api
 GHN_API_TOKEN=
 GHN_SHOP_ID=
