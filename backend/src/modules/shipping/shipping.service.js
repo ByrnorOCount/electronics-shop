@@ -1,15 +1,29 @@
 import * as cartModel from "../cart/cart.model.js";
 import * as localShippingProvider from "./local-shipping.provider.js";
+import * as ghnProvider from "./ghn.provider.js";
 import { convertUSDtoVND } from "../../core/utils/currency.js";
 import ApiError from "../../core/utils/ApiError.js";
 import httpStatus from "http-status";
+import env from "../../config/env.js";
+
+export const getProvinces = () => ghnProvider.getProvinces();
+
+export const getProvider = () => env.SHIPPING_PROVIDER;
+
+export const getWardsByProvince = (provinceId) =>
+  ghnProvider.getWardsByProvince(provinceId);
 
 /**
- * Get a local simulated shipping quote for the user's current cart.
+ * Calculate the selected provider's quote for the user's current cart.
  * @param {number} userId - The ID of the user.
- * @param {string} zone - A supported local delivery zone.
+ * @param {object} address - A structured new-format Vietnamese address.
+ * @param {string} zone - A supported local delivery zone when using local quotes.
  */
-export const getCartShippingFee = async (userId, zone = "local") => {
+export const getCartShippingFee = async (
+  userId,
+  address,
+  zone = "local"
+) => {
   const cartItems = await cartModel.findByUserId(userId);
   if (cartItems.length === 0) {
     throw new ApiError(
@@ -18,6 +32,11 @@ export const getCartShippingFee = async (userId, zone = "local") => {
     );
   }
 
+  if (env.SHIPPING_PROVIDER === "ghn") {
+    return ghnProvider.calculateFee(cartItems, address);
+  }
+
+  const resolvedAddress = await ghnProvider.resolveAddress(address);
   // Products without package data use a small electronics parcel estimate.
   const totals = cartItems.reduce(
     (acc, item) => {
@@ -46,8 +65,18 @@ export const getCartShippingFee = async (userId, zone = "local") => {
   const shippingFeeUSD =
     Math.round((quote.shippingFeeVND / rate) * 100) / 100;
   return {
+    provider: "local",
     ...quote,
     shippingFeeUSD,
     chargeableWeightKg: Math.round((chargeableWeightGrams / 1_000) * 100) / 100,
+    address: resolvedAddress,
   };
 };
+
+export const createShipment = (order) => ghnProvider.createShipment(order);
+
+export const cancelShipment = (orderCode, reasonCode, reason) =>
+  ghnProvider.cancelShipment(orderCode, reasonCode, reason);
+
+export const trackShipment = (orderCode) =>
+  ghnProvider.trackShipment(orderCode);

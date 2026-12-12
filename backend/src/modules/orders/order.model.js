@@ -148,7 +148,9 @@ export const createOrderFromCartInTransaction = (
   paymentMethod,
   paymentDetails = {},
   deliveryZone = null,
-  shippingFeeUSD = 0
+  shippingFeeUSD = 0,
+  shippingAddressDetails = null,
+  shippingQuote = null
 ) => {
   return db.transaction(async (trx) => {
     // 1. Get cart items for the user within the transaction.
@@ -205,7 +207,9 @@ export const createOrderFromCartInTransaction = (
       paymentDetails,
       deliveryZone,
       shippingFeeUSD,
-      trx
+      trx,
+      shippingAddressDetails,
+      shippingQuote
     );
 
     // The transaction will be committed automatically if no errors are thrown.
@@ -228,4 +232,12 @@ export const findOrderBySessionId = (sessionId, userId) => {
     })
     .whereRaw("payment_details->>'sessionId' = ?", [sessionId])
     .first();
+};
+
+export const updateShippingDetails = async (orderId, update) => {
+  const [order] = await db("orders")
+    .where({ id: orderId })
+    .update(update)
+    .returning("*");
+  return order;
 };

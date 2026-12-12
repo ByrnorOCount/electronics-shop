@@ -43,7 +43,6 @@ const createStripeSession = async (
   cartItems,
   userId,
   shippingAddress,
-  zone,
   shippingQuote
 ) => {
   // --- Preliminary Stock Check ---
@@ -83,7 +82,10 @@ const createStripeSession = async (
         price_data: {
           currency: "usd",
           product_data: {
-            name: `Simulated shipping - ${shippingQuote.zoneName}`,
+          name:
+            shippingQuote.provider === "ghn"
+              ? `GHN shipping - ${shippingQuote.serviceName}`
+              : `Simulated shipping - ${shippingQuote.zoneName}`,
           },
           unit_amount: Math.round(shippingQuote.shippingFeeUSD * 100),
         },
@@ -95,9 +97,24 @@ const createStripeSession = async (
     cancel_url: `${env.FRONTEND_URL}/checkout`,
     metadata: {
       userId: String(userId),
-      shippingAddress,
-      zone,
+      shippingAddress: shippingAddress.fullAddress,
+      shippingRecipientName: shippingAddress.recipientName,
+      shippingRecipientPhone: shippingAddress.recipientPhone,
+      shippingStreet: shippingAddress.street,
+      shippingProvinceId: String(shippingAddress.provinceId),
+      shippingProvinceName: shippingAddress.provinceName,
+      shippingWardId: String(shippingAddress.wardId),
+      shippingWardName: shippingAddress.wardName,
+      shippingProvider: shippingQuote.provider,
+      shippingZone: shippingQuote.zone || "",
       shippingFeeUSD: String(shippingQuote.shippingFeeUSD),
+      shippingFeeVND: String(shippingQuote.shippingFeeVND),
+      shippingServiceTypeId: String(shippingQuote.serviceTypeId || ""),
+      shippingServiceName: shippingQuote.serviceName || "",
+      shippingParcelWeight: String(shippingQuote.parcel?.weight || 0),
+      shippingParcelLength: String(shippingQuote.parcel?.length || 0),
+      shippingParcelWidth: String(shippingQuote.parcel?.width || 0),
+      shippingParcelHeight: String(shippingQuote.parcel?.height || 0),
     },
   });
   return { url: session.url };
@@ -118,7 +135,7 @@ const paymentStrategies = {
 export const createOnlinePaymentSession = async (
   paymentMethod,
   userId,
-  shippingAddress,
+  address,
   zone = "local"
 ) => {
   const preflight = await orderModel.preflightCartInTransaction(userId);
@@ -150,12 +167,15 @@ export const createOnlinePaymentSession = async (
     );
   }
 
-  const shippingQuote = await shippingService.getCartShippingFee(userId, zone);
+  const shippingQuote = await shippingService.getCartShippingFee(
+    userId,
+    address,
+    zone
+  );
   const paymentData = await paymentHandler(
     cartItems,
     userId,
-    shippingAddress,
-    zone,
+    shippingQuote.address,
     shippingQuote
   );
   return { ...paymentData, paymentMethod };
@@ -170,7 +190,7 @@ export const createOnlinePaymentSession = async (
  */
 export const createCodOrder = async (
   userId,
-  shippingAddress,
+  address,
   otp,
   zone = "local"
 ) => {
@@ -200,14 +220,20 @@ export const createCodOrder = async (
     );
   }
 
-  const shippingQuote = await shippingService.getCartShippingFee(userId, zone);
+  const shippingQuote = await shippingService.getCartShippingFee(
+    userId,
+    address,
+    zone
+  );
   const newOrder = await orderModel.createOrderFromCartInTransaction(
     userId,
-    shippingAddress,
+    shippingQuote.address.fullAddress,
     "cod",
     {},
     zone,
-    shippingQuote.shippingFeeUSD
+    shippingQuote.shippingFeeUSD,
+    shippingQuote.address,
+    shippingQuote
   );
 
   await orderModel.clearUserOtp(userId);
@@ -231,7 +257,9 @@ export const createOrderInTransaction = (
   paymentMethod,
   paymentDetails = {},
   zone = "local",
-  shippingFeeUSD = 0
+  shippingFeeUSD = 0,
+  shippingAddressDetails = null,
+  shippingQuote = null
 ) => {
   // Simply delegate to the model, which now handles the transaction.
   return orderModel.createOrderFromCartInTransaction(
@@ -240,7 +268,9 @@ export const createOrderInTransaction = (
     paymentMethod,
     paymentDetails,
     zone,
-    shippingFeeUSD
+    shippingFeeUSD,
+    shippingAddressDetails,
+    shippingQuote
   );
 };
 
@@ -253,17 +283,15 @@ export const getOrdersForUser = (userId) => {
   return orderModel.findOrdersByUserIdWithItems(userId);
 };
 
-export const preflightCheckout = async (userId, zone = "local") => {
+export const preflightCheckout = async (userId) => {
   const preflight = await orderModel.preflightCartInTransaction(userId);
   if (preflight.cartItems.length === 0) {
     throw new ApiError(httpStatus.BAD_REQUEST, "Cannot preflight an empty cart.");
   }
 
-  const shippingQuote = await shippingService.getCartShippingFee(userId, zone);
   const result = {
     unavailableItems: preflight.unavailableItems,
     allUnavailable: preflight.allUnavailable,
-    shippingQuote,
   };
   if (preflight.unavailableItems.length > 0) {
     throw new ApiError(

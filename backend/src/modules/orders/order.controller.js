@@ -36,14 +36,14 @@ export const generateCheckoutOtp = async (req, res) => {
  */
 export const createPaymentSession = async (req, res, next) => {
   // 'stripe'
-  const { paymentMethod, shippingAddress, zone } = req.body;
+  const { paymentMethod, address, zone } = req.body;
   const userId = req.user.id;
 
   try {
     const paymentData = await orderService.createOnlinePaymentSession(
       paymentMethod,
       userId,
-      shippingAddress,
+      address,
       zone
     );
     res.status(httpStatus.OK).json(new ApiResponse(httpStatus.OK, paymentData));
@@ -70,13 +70,13 @@ export const preflightCheckout = async (req, res, next) => {
  * @access Private
  */
 export const createOrder = async (req, res, next) => {
-  const { shippingAddress, paymentMethod, otp, zone } = req.body;
+  const { address, paymentMethod, otp, zone } = req.body;
   const userId = req.user.id;
 
   try {
     const finalOrder = await orderService.createCodOrder(
       userId,
-      shippingAddress,
+      address,
       otp,
       zone
     );
@@ -175,8 +175,36 @@ export const handlePaymentWebhook = async (req, res) => {
         paymentIntent: session.payment_intent,
       });
       // Retrieve userId and shippingAddress from the metadata we set earlier.
-      const { userId, shippingAddress, zone, shippingFeeUSD } =
-        session.metadata;
+      const metadata = session.metadata;
+      const userId = metadata.userId;
+      const shippingAddress = metadata.shippingAddress;
+      const shippingAddressDetails = metadata.shippingRecipientName
+        ? {
+            recipientName: metadata.shippingRecipientName,
+            recipientPhone: metadata.shippingRecipientPhone,
+            street: metadata.shippingStreet,
+            provinceId: Number(metadata.shippingProvinceId),
+            provinceName: metadata.shippingProvinceName,
+            wardId: Number(metadata.shippingWardId),
+            wardName: metadata.shippingWardName,
+            fullAddress: metadata.shippingAddress,
+            isNewAddress: true,
+          }
+        : null;
+      const shippingFeeUSD = Number(metadata.shippingFeeUSD || 0);
+      const shippingQuote = {
+        provider: metadata.shippingProvider || "local",
+        shippingFeeUSD,
+        shippingFeeVND: Number(metadata.shippingFeeVND || 0),
+        serviceTypeId: Number(metadata.shippingServiceTypeId) || null,
+        serviceName: metadata.shippingServiceName || null,
+        parcel: {
+          weight: Number(metadata.shippingParcelWeight) || 0,
+          length: Number(metadata.shippingParcelLength) || 0,
+          width: Number(metadata.shippingParcelWidth) || 0,
+          height: Number(metadata.shippingParcelHeight) || 0,
+        },
+      };
 
       try {
         // Create the order and get the new order's ID
@@ -188,8 +216,10 @@ export const handlePaymentWebhook = async (req, res) => {
             transactionId: session.payment_intent,
             sessionId: session.id, // Pass the session ID here
           },
-          zone,
-          Number(shippingFeeUSD)
+          metadata.shippingZone || null,
+          shippingFeeUSD,
+          shippingAddressDetails,
+          shippingQuote
         );
 
         // After successful creation, trigger the confirmation email.
@@ -200,13 +230,11 @@ export const handlePaymentWebhook = async (req, res) => {
           `✅ Order #${newOrder.id} created successfully for user ${userId} via Stripe.`
         );
       } catch (error) {
-        logger.error(
-          "❌ Failed to create order from Stripe webhook. Session data included for debugging.",
-          {
-            errorMessage: error.message,
-            stripeSession: session,
-          }
-        );
+        logger.error("Failed to create order from Stripe webhook.", {
+          errorMessage: error.message,
+          sessionId: session.id,
+          userId,
+        });
         return res.status(500).json({ message: "Error processing order." });
       }
     }
