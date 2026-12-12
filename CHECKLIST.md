@@ -291,17 +291,16 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 
 ### **Vietnamese Addresses and GHN Shipping**
 
-- [ ] Replace the free-text-only address field with province, district, ward, street, recipient name, and phone selectors/inputs.
-- [ ] Add backend endpoints for provinces, districts, and wards.
-- [ ] Normalize and cache Vietnamese address provider results.
-- [ ] Create a shipping-provider interface for address lookup, fee calculation, shipment creation, cancellation, and tracking.
-- [ ] Implement the local fallback shipping provider.
-- [ ] Implement GHN production shipping with `GHN_API_TOKEN`, `GHN_SHOP_ID`, and provider address identifiers.
-- [ ] Recalculate and verify shipping on the server instead of trusting frontend totals.
-- [ ] Store provider, structured address, quote, fee, delivery estimate, and shipment identifiers with the order.
-- [ ] Add loading, retry, unavailable-provider, invalid-address, and fallback states to checkout.
-- [ ] Rotate the existing real GHN API key before release and keep credentials out of source control.
-- [ ] Test GHN success, timeout, 4xx/5xx, invalid address, unsupported parcel, shipment creation, cancellation, and fallback behavior.
+- [x] Replace free-text-only checkout address with cascading GHN province/ward selectors and recipient/street inputs; frontend production build passes.
+- [x] Add backend province, ward-by-province, provider, and shipping-quote endpoints.
+- [x] Normalize and cache GHN address master data; validate that the selected ward belongs to its province.
+- [x] Add local and GHN quote providers, GHN fee calculation, and staff-triggered shipment creation, cancellation, and tracking.
+- [x] Recalculate shipping server-side for checkout and persist the structured address, provider, quote, fee, ETA, and GHN shipment details.
+- [x] Add checkout loading, retry, invalid-address, provider-error, and quote display states; frontend production build passes.
+- [x] Document staging credentials, Windows migration/setup, default parcel assumptions, and manual GHN staging verification.
+- [x] Run focused backend shipping/order/staff tests (4 files, 16 tests passed) and frontend production build.
+- [ ] Manually verify staging quote and shipment lifecycle with the user's GHN shop before relying on live carrier behavior.
+- [ ] Rotate any GHN key previously exposed and keep all credentials out of source control.
 
 ### **Stripe and Payment Resilience**
 

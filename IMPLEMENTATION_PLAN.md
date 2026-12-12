@@ -94,22 +94,21 @@ Add tests for:
 
 ### 3.1 Address API
 
-Replace the free-text address-only checkout field with a structured address:
+Replace the free-text address-only checkout field with a structured address using GHN's current two-level address system:
 
 - Province/city
-- District
-- Ward/commune
+- Ward/commune (selected from the chosen province; no district selector)
 - Street address
 - Recipient name
 - Recipient phone
-- Postal/address metadata where available
 
 Create backend address lookup endpoints:
 
 ```text
 GET /api/shipping/provinces
-GET /api/shipping/districts/:provinceId
-GET /api/shipping/wards/:districtId
+GET /api/shipping/provinces/:provinceId/wards
+GET /api/shipping/provider
+POST /api/shipping/calculate-fee
 ```
 
 Provider responses must be normalized and cached. Provider identifiers must not be generated or trusted by the frontend.
@@ -120,42 +119,39 @@ Refactor the shipping module around a provider interface:
 
 ```text
 getProvinces()
-getDistricts(provinceId)
-getWards(districtId)
+getWardsByProvince(provinceId)
 calculateFee(address, parcel)
 createShipment(order)
-cancelShipment(order)
+cancelShipment(orderCode, reasonCode, reason)
 trackShipment(order)
 ```
 
-Implement providers:
+Implement providers, selected explicitly through server configuration (do not silently switch providers after an error):
 
-- Local provider for development and fallback quotes.
+- Local provider for clearly labeled simulated quotes.
 - GHN provider for real Vietnamese carrier shipping.
 
-GHN integration should cover:
+GHN integration uses the staging gateway by default and the current new-address endpoints. It should cover:
 
-- Province, district, and ward identifiers.
-- Pickup and delivery district IDs.
+- Province and ward identifiers, validated as a matching pair against GHN's cached master data.
+- New-address pickup and delivery ward IDs and full address text.
 - Cart package weight and volumetric weight.
-- GHN service type and fee calculation.
-- Estimated lead time.
+- GHN service selection and fee calculation.
+- Estimated lead time when returned by GHN; fee quotes do not currently provide one.
 - Shipment creation from an accepted order.
-- Cancellation and tracking status.
-- Webhook or polling support for shipment status, with care to verify provider signatures.
+- Staff-triggered cancellation and tracking refresh. Status is polled on demand; no shipment webhook is configured.
 
 ### 3.3 Authoritative Quote and Order Storage
 
 Store address structure and shipping details with the order or in an associated shipping table:
 
-- Structured province/district/ward values.
+- Structured province/ward values and recipient details.
 - Full shipping address.
-- Provider name.
-- Provider quote ID or transaction ID.
+- Provider name and quote details, including service, parcel, and fee.
 - Base fee and total fee.
 - Currency.
 - Estimated delivery.
-- GHN service ID and shipment ID after creation.
+- GHN service type and shipment code after creation.
 
 The frontend must send address identifiers, not an editable final fee. The backend must:
 
@@ -166,39 +162,42 @@ The frontend must send address identifiers, not an editable final fee. The backe
 
 ### 3.4 UX
 
-- Add cascading province/district/ward selectors.
+- Add cascading province/ward selectors.
 - Disable dependent selectors until their parent is selected.
-- Show loading, retry, and provider unavailable states.
+- Show loading, retry, quote errors, and unavailable-provider states.
 - Allow editing address while preserving valid selections.
-- Show a delivery option and fee in the order summary.
-- Clearly label local or fallback estimates in development.
-- In production, never present a fallback estimate as a confirmed GHN delivery quote.
+- Show the selected GHN service and fee, or clearly label a local estimate.
+- Shipment creation is an explicit staff action; checkout never creates a carrier shipment.
+- Parcel dimensions and weights use configurable per-item defaults because products do not yet store shipping measurements.
 
 ### 3.5 Environment and Safety
 
 Add to `backend/.env.example` only, never to source control:
 
 ```text
-GHN_API_URL=
+SHIPPING_PROVIDER=local
+GHN_API_URL=https://dev-online-gateway.ghn.vn/shiip/public-api
 GHN_API_TOKEN=
 GHN_SHOP_ID=
-GHN_FROM_DISTRICT_ID=
-GHN_FROM_WARD_CODE=
-GHN_ENVIRONMENT=development
+GHN_FROM_WARD_ID_V2=
+GHN_FROM_ADDRESS_V2=
+GHN_DEFAULT_WEIGHT_GRAMS=500
+GHN_DEFAULT_LENGTH_CM=20
+GHN_DEFAULT_WIDTH_CM=15
+GHN_DEFAULT_HEIGHT_CM=10
 ```
 
-The existing real GHN API key in `backend/.env` should be considered exposed. Rotate it before release and remove it from any logs or documentation.
+Use staging credentials from `developer.ghn.dev` and keep them only in the private `backend/.env`. The address catalog uses GHN master data even when `SHIPPING_PROVIDER=local`; a GHN token and shop ID are therefore needed for checkout address selection. Set `SHIPPING_PROVIDER=ghn` to request GHN quotes. The configured pickup ward must be the verified new-address ward ID and its full address must be the GHN shop address. The example config does not contain real credentials.
 
 ### 3.6 Verification
 
-- Unit test local and GHN fee calculations.
-- Unit test provider fallback behavior.
+- Unit test local and GHN fee calculations, catalog normalization/cache, and invalid province/ward combinations.
 - Mock GHN HTTP success, timeout, 4xx, and 5xx responses.
-- Test cascading address selectors.
-- Test stale or invalid district/ward combinations.
+- Test cascading province/ward selectors and retry/error states.
 - Test unsupported GHN parcel dimensions and weights.
 - Test that frontend-supplied shipping fees are ignored.
 - Test shipment creation and cancellation with mocked provider responses.
+- Manually verify staging quote and shipment lifecycle before enabling GHN outside local testing.
 
 ## 4. Stripe and Payment Resilience
 

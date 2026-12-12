@@ -28,3 +28,29 @@
 - Targeted Vitest run passed: 3 test files, 12 tests.
 - Covers cart stock rejection, COD validation, rollback on insufficient stock, simultaneous checkout overselling, mixed-stock preflight, and database constraints.
 - Frontend production build passed with Vite; only the existing large-bundle chunk warning was emitted.
+
+## Vietnamese Addresses and GHN Staging Shipping
+
+### Implementation notes
+- Checkout now uses GHN's current two-level address structure: province, ward, street, recipient name, and phone. There is no district selector in the new address system.
+- Backend routes provide GHN provinces, wards for a province, the configured quote provider, and server-calculated shipping quotes. Province/ward catalog data is cached, and address IDs are verified together server-side.
+- `SHIPPING_PROVIDER=local` keeps local simulated pricing; `SHIPPING_PROVIDER=ghn` calls the GHN staging fee APIs. The GHN catalog is still used for address selection with either quote provider, so token/shop settings are needed for checkout addresses.
+- GHN quote and address details are saved with the order. Staff explicitly create a shipment after order acceptance and can refresh tracking or cancel it. A shipment is not automatically created during customer checkout.
+- GHN fee quotes currently do not return a delivery ETA. Tracking refreshes are staff-triggered; there is no shipment webhook.
+- Product records do not currently have parcel dimensions. GHN uses configurable default weight and dimensions per item; review these defaults before relying on shipping fees.
+- The Stripe webhook error log was narrowed to session/user identifiers and error text; it no longer logs Stripe session metadata containing recipient details.
+
+### Staging setup and manual verification
+1. Keep the staging token and shop ID in the private `backend\.env` only; use the staging API root from `backend\.env.example`.
+2. Set `GHN_FROM_WARD_ID_V2` to the verified pickup ward ID and `GHN_FROM_ADDRESS_V2` to the pickup shop's full address. The verified ward belongs to province `1000001`.
+3. Keep `SHIPPING_PROVIDER=local` for local estimates or set it to `ghn` for GHN staging quotes. Restart the backend after editing `.env`.
+4. Run `npm run migrate --workspace=backend`, start the app, and select a province and ward at checkout. Confirm wards change with the selected province and incomplete addresses cannot receive a quote.
+5. With `SHIPPING_PROVIDER=ghn`, request a quote and confirm the displayed fee/service comes from GHN. Submit a COD test order and verify the stored order uses the server-calculated quote.
+6. As staff, create the shipment from the order details, refresh GHN tracking, and test cancellation on an eligible staging shipment.
+7. Verify an invalid ward/province pair, unavailable GHN API, and a cart beyond GHN's parcel limits fail visibly rather than silently switching to local pricing.
+
+### Automated verification status
+- Focused backend verification passed: 4 test files, 16 tests covering GHN address normalization/cache, ward/province ownership, GHN/local quotes, parcel limits, order behavior, shipment creation, tracking, and cancellation handling.
+- Frontend production build passed. Vite emitted the existing large-chunk size warning.
+- VS Code had no registered test controller, so the repository's configured npm scripts were used after approval.
+- Live GHN staging quote/order/shipment testing was not performed. Checklist items for staging acceptance and rotating any previously exposed key remain open until applicable.
