@@ -12,7 +12,13 @@ import logger from "../../utils/logger";
  *
  * @returns {{
  *  createOrder: (data: {
- *    shippingAddress: string;
+ *    address: {
+ *      recipientName: string;
+ *      recipientPhone: string;
+ *      street: string;
+ *      provinceId: number;
+ *      wardId: number;
+ *    };
  *    zone: string;
  *    paymentMethod: 'cod'|'stripe';
  *    otp?: string;
@@ -53,13 +59,13 @@ export const useOrderActions = () => {
    * For 'cod', it creates the order directly.
    * For 'stripe', it redirects to the payment page.
    */
-  const createOrder = async ({ shippingAddress, zone, paymentMethod, otp }) => {
+  const createOrder = async ({ address, zone, paymentMethod, otp }) => {
     setIsLoading(true);
     setError(null);
     try {
       if (paymentMethod === "cod") {
         const order = await orderService.createCodOrder(
-          shippingAddress,
+          address,
           otp,
           zone
         );
@@ -68,7 +74,7 @@ export const useOrderActions = () => {
       } else {
         const { url } = await orderService.createPaymentSession(
           paymentMethod,
-          shippingAddress,
+          address,
           zone
         );
         window.location.href = url;

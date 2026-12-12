@@ -30,6 +30,12 @@ export default function OrderDetails({ order }) {
         <div className="text-sm">
           <p className="font-semibold">Shipping Address:</p>
           <p className="text-gray-600">{order.shipping_address}</p>
+          {order.shipping_address_details?.recipientName && (
+            <p className="text-gray-600">
+              {order.shipping_address_details.recipientName} ·{" "}
+              {order.shipping_address_details.recipientPhone}
+            </p>
+          )}
         </div>
         <div className="text-sm">
           <p className="font-semibold">Payment Method:</p>
@@ -46,9 +52,20 @@ export default function OrderDetails({ order }) {
       </div>
 
       <div className="flex justify-between text-sm mt-4">
-        <span>Shipping</span>
+        <span>
+          Shipping {order.shipping_provider === "ghn" ? "(GHN estimate)" : "(local estimate)"}
+        </span>
         <span>${Number(order.shipping_fee || 0).toFixed(2)}</span>
       </div>
+      {order.ghn_order_code && (
+        <div className="text-sm mt-2">
+          <span className="font-semibold">GHN tracking:</span>{" "}
+          <span>{order.ghn_order_code}</span>
+          {order.ghn_status && (
+            <span className="text-gray-600"> · {order.ghn_status}</span>
+          )}
+        </div>
+      )}
 
       {/* Total */}
       <div className="flex justify-between font-bold text-lg my-4 pt-4 border-t">

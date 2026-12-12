@@ -59,6 +59,24 @@ const updateOrderStatus = async (orderId, statusData) => {
   return response.data.data;
 };
 
+const createOrderShipment = async (orderId) => {
+  const response = await api.post(`/staff/orders/${orderId}/shipment`);
+  return response.data.data;
+};
+
+const trackOrderShipment = async (orderId) => {
+  const response = await api.get(`/staff/orders/${orderId}/shipment`);
+  return response.data.data;
+};
+
+const cancelOrderShipment = async (orderId, reasonCode, reason) => {
+  const response = await api.post(`/staff/orders/${orderId}/shipment/cancel`, {
+    reasonCode,
+    reason,
+  });
+  return response.data.data;
+};
+
 /**
  * Fetches all products for staff.
  * @param {object} query - Optional query params for filtering/sorting.
@@ -124,6 +142,9 @@ const staffService = {
   replyToTicket,
   getAllOrders,
   updateOrderStatus,
+  createOrderShipment,
+  trackOrderShipment,
+  cancelOrderShipment,
   getAllProducts,
   createProduct,
   updateProduct,

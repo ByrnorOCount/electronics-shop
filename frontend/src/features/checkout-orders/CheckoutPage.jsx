@@ -17,7 +17,20 @@ const deliveryZones = [
 ];
 
 export default function CheckoutPage() {
-  const [shippingAddress, setShippingAddress] = useState("");
+  const [address, setAddress] = useState({
+    recipientName: "",
+    recipientPhone: "",
+    street: "",
+    provinceId: "",
+    wardId: "",
+  });
+  const [provinces, setProvinces] = useState([]);
+  const [wards, setWards] = useState([]);
+  const [shippingProvider, setShippingProvider] = useState(null);
+  const [isAddressLoading, setIsAddressLoading] = useState(true);
+  const [isWardsLoading, setIsWardsLoading] = useState(false);
+  const [addressError, setAddressError] = useState("");
+  const [addressAttempt, setAddressAttempt] = useState(0);
   const [zone, setZone] = useState("local");
   const [shippingQuote, setShippingQuote] = useState(null);
   const [isQuoteLoading, setIsQuoteLoading] = useState(false);
@@ -39,7 +52,76 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     let active = true;
-    if (cartItems.length === 0) {
+    Promise.all([
+      shippingService.getProvinces(),
+      shippingService.getProvider(),
+    ])
+      .then(([result, provider]) => {
+        if (active) {
+          setProvinces(result);
+          setShippingProvider(provider);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setAddressError(
+            err.response?.data?.message || "Unable to load provinces."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setIsAddressLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [addressAttempt]);
+
+  useEffect(() => {
+    let active = true;
+    if (!address.provinceId) {
+      setWards([]);
+      return () => {
+        active = false;
+      };
+    }
+
+    setWards([]);
+    setAddressError("");
+    setIsWardsLoading(true);
+    shippingService
+      .getWardsByProvince(address.provinceId)
+      .then((result) => {
+        if (active) setWards(result);
+      })
+      .catch((err) => {
+        if (active) {
+          setAddressError(
+            err.response?.data?.message || "Unable to load wards."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setIsWardsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [address.provinceId, addressAttempt]);
+
+  const isAddressComplete = Boolean(
+    address.recipientName.trim() &&
+      address.recipientPhone.trim() &&
+      address.street.trim() &&
+      address.provinceId &&
+      address.wardId
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (cartItems.length === 0 || !isAddressComplete) {
       setIsQuoteLoading(false);
       setQuoteError("");
       setShippingQuote(null);
@@ -52,7 +134,14 @@ export default function CheckoutPage() {
     setQuoteError("");
     setShippingQuote(null);
     shippingService
-      .getShippingQuote(zone)
+      .getShippingQuote(
+        {
+          ...address,
+          provinceId: Number(address.provinceId),
+          wardId: Number(address.wardId),
+        },
+        zone
+      )
       .then((quote) => {
         if (active) setShippingQuote(quote);
       })
@@ -70,7 +159,7 @@ export default function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, [zone, cartItems, quoteAttempt]);
+  }, [zone, cartItems, quoteAttempt, address, isAddressComplete]);
 
   useEffect(() => {
     let active = true;
@@ -108,8 +197,8 @@ export default function CheckoutPage() {
       toast.error("Resolve unavailable items before placing your order.");
       return;
     }
-    if (!shippingAddress) {
-      toast.error("Shipping address is required.");
+    if (!isAddressComplete) {
+      toast.error("Complete the recipient and delivery address.");
       return;
     }
 
@@ -124,7 +213,11 @@ export default function CheckoutPage() {
     }
 
     await createOrder({
-      shippingAddress,
+      address: {
+        ...address,
+        provinceId: Number(address.provinceId),
+        wardId: Number(address.wardId),
+      },
       zone,
       paymentMethod,
       otp,
@@ -143,21 +236,137 @@ export default function CheckoutPage() {
           <div>
             <h2 className="text-xl font-semibold mb-4">Shipping Information</h2>
             <label
-              htmlFor="address"
+              htmlFor="recipient-name"
               className="block text-sm font-medium text-gray-700"
             >
-              Shipping Address
+              Recipient name
             </label>
-            <textarea
-              id="address"
-              name="address"
-              rows="4"
-              value={shippingAddress}
-              onChange={(e) => setShippingAddress(e.target.value)}
+            <input
+              id="recipient-name"
+              value={address.recipientName}
+              onChange={(e) =>
+                setAddress((current) => ({
+                  ...current,
+                  recipientName: e.target.value,
+                }))
+              }
+              maxLength={100}
               className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-              placeholder="12 Nguyen Trai Street, District 1, Ho Chi Minh City"
+              autoComplete="name"
               required
             />
+            <label
+              htmlFor="recipient-phone"
+              className="block text-sm font-medium text-gray-700 mt-4"
+            >
+              Recipient phone
+            </label>
+            <input
+              id="recipient-phone"
+              type="tel"
+              value={address.recipientPhone}
+              onChange={(e) =>
+                setAddress((current) => ({
+                  ...current,
+                  recipientPhone: e.target.value,
+                }))
+              }
+              maxLength={25}
+              autoComplete="tel"
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+              required
+            />
+            <label
+              htmlFor="province"
+              className="block text-sm font-medium text-gray-700 mt-4"
+            >
+              Province / city
+            </label>
+            <select
+              id="province"
+              value={address.provinceId}
+              onChange={(e) =>
+                setAddress((current) => ({
+                  ...current,
+                  provinceId: e.target.value,
+                  wardId: "",
+                }))
+              }
+              disabled={isAddressLoading || provinces.length === 0}
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm disabled:bg-gray-100"
+              required
+            >
+              <option value="">
+                {isAddressLoading ? "Loading provinces…" : "Select province / city"}
+              </option>
+              {provinces.map((province) => (
+                <option key={province.id} value={province.id}>
+                  {province.name}
+                </option>
+              ))}
+            </select>
+            <label
+              htmlFor="ward"
+              className="block text-sm font-medium text-gray-700 mt-4"
+            >
+              Ward / commune
+            </label>
+            <select
+              id="ward"
+              value={address.wardId}
+              onChange={(e) =>
+                setAddress((current) => ({ ...current, wardId: e.target.value }))
+              }
+              disabled={!address.provinceId || isWardsLoading || wards.length === 0}
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm disabled:bg-gray-100"
+              required
+            >
+              <option value="">
+                {isWardsLoading
+                  ? "Loading wards…"
+                  : address.provinceId
+                    ? "Select ward / commune"
+                    : "Select a province first"}
+              </option>
+              {wards.map((ward) => (
+                <option key={ward.id} value={ward.id}>
+                  {ward.name}
+                </option>
+              ))}
+            </select>
+            <label
+              htmlFor="street-address"
+              className="block text-sm font-medium text-gray-700 mt-4"
+            >
+              Street address
+            </label>
+            <input
+              id="street-address"
+              value={address.street}
+              onChange={(e) =>
+                setAddress((current) => ({
+                  ...current,
+                  street: e.target.value,
+                }))
+              }
+              maxLength={200}
+              autoComplete="street-address"
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+              placeholder="House number and street"
+              required
+            />
+            {addressError && (
+              <div className="mt-2 text-sm text-red-600" role="alert">
+                <p>{addressError}</p>
+                <button
+                  type="button"
+                  onClick={() => setAddressAttempt((attempt) => attempt + 1)}
+                  className="underline"
+                >
+                  Retry loading address data
+                </button>
+              </div>
+            )}
           </div>
 
           {unavailableItems.length > 0 && (
@@ -213,12 +422,13 @@ export default function CheckoutPage() {
             </div>
           )}
 
+          {shippingProvider === "local" && (
           <div>
             <label
               htmlFor="delivery-zone"
               className="block text-sm font-medium text-gray-700"
             >
-              Delivery area
+              Delivery area for local estimate
             </label>
             <select
               id="delivery-zone"
@@ -232,11 +442,14 @@ export default function CheckoutPage() {
                 </option>
               ))}
             </select>
+          </div>
+          )}
+          <div>
             <p className="mt-2 text-sm text-gray-500" aria-live="polite">
               {isQuoteLoading
-                ? "Calculating local shipping estimate…"
+                ? "Calculating shipping quote…"
                 : shippingQuote
-                  ? `${shippingQuote.estimatedDelivery} · ${shippingQuote.chargeableWeightKg} kg chargeable weight. Simulated estimate, not a carrier quote.`
+                  ? `${shippingQuote.provider === "ghn" ? `GHN ${shippingQuote.serviceName || "carrier quote"}` : "Local simulated estimate"} · ${new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(shippingQuote.shippingFeeVND)} · ${shippingQuote.chargeableWeightKg} kg parcel weight${shippingQuote.provider === "local" ? ". Not a carrier quote." : ". Fee estimate; delivery time is not provided by this quote."}`
                   : quoteError}
             </p>
             {quoteError && (
