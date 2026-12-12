@@ -9,7 +9,13 @@ import toast from "react-hot-toast";
 import Modal from "../../components/ui/Modal";
 import Icon from "../../components/ui/Icon";
 
-const OrderRow = ({ order, onStatusUpdate, onOpenModal }) => {
+const OrderRow = ({
+  order,
+  onOpenModal,
+  onShipmentAction,
+  onCancelShipment,
+  shipmentLoading,
+}) => {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
   return (
@@ -57,6 +63,25 @@ const OrderRow = ({ order, onStatusUpdate, onOpenModal }) => {
           >
             Update
           </Button>
+          {order.shipping_provider === "ghn" && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={shipmentLoading}
+              onClick={() =>
+                onShipmentAction(
+                  order,
+                  order.ghn_order_code ? "track" : "create"
+                )
+              }
+            >
+              {shipmentLoading
+                ? "Working…"
+                : order.ghn_order_code
+                  ? "Refresh GHN"
+                  : "Create GHN shipment"}
+            </Button>
+          )}
         </td>
       </tr>
       {isDetailsOpen && (
@@ -70,6 +95,24 @@ const OrderRow = ({ order, onStatusUpdate, onOpenModal }) => {
                 <Icon name="x" className="h-4 w-4" />
               </button>
               <OrderDetails order={order} />
+              {order.shipping_provider === "ghn" && order.ghn_order_code && (
+                <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+                  <span>
+                    GHN tracking: <strong>{order.ghn_order_code}</strong>
+                    {order.ghn_status ? ` · ${order.ghn_status}` : ""}
+                  </span>
+                  {order.ghn_status !== "cancel" && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={shipmentLoading}
+                      onClick={() => onCancelShipment(order)}
+                    >
+                      Cancel shipment
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           </td>
         </tr>
@@ -89,6 +132,7 @@ const StaffOrdersPage = () => {
 
   const [modalOrder, setModalOrder] = useState(null);
   const [selectedStatus, setSelectedStatus] = useState("");
+  const [shipmentLoadingId, setShipmentLoadingId] = useState(null);
 
   const { isLoading: isUpdating, request: updateOrderStatus } = useApi(
     staffService.updateOrderStatus
@@ -109,8 +153,59 @@ const StaffOrdersPage = () => {
 
   const handleOrderUpdate = (updatedOrder) => {
     setOrders((prevOrders) =>
-      prevOrders.map((o) => (o.id === updatedOrder.id ? updatedOrder : o))
+      prevOrders.map((o) =>
+        o.id === updatedOrder.id
+          ? {
+              ...o,
+              ...updatedOrder,
+              customer_name: updatedOrder.customer_name || o.customer_name,
+              items: updatedOrder.items || o.items,
+            }
+          : o
+      )
     );
+  };
+
+  const handleShipmentAction = async (order, action) => {
+    setShipmentLoadingId(order.id);
+    try {
+      const updatedOrder =
+        action === "create"
+          ? await staffService.createOrderShipment(order.id)
+          : await staffService.trackOrderShipment(order.id);
+      handleOrderUpdate(updatedOrder);
+      toast.success(
+        action === "create"
+          ? `GHN shipment created for order #${order.id}.`
+          : `GHN status refreshed for order #${order.id}.`
+      );
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "Failed to update GHN shipment."
+      );
+    } finally {
+      setShipmentLoadingId(null);
+    }
+  };
+
+  const handleCancelShipment = async (order) => {
+    if (!window.confirm(`Cancel the GHN shipment for order #${order.id}?`)) {
+      return;
+    }
+    setShipmentLoadingId(order.id);
+    try {
+      const updatedOrder = await staffService.cancelOrderShipment(
+        order.id,
+        "GHN-CANCEL-OTHER",
+        "Cancelled by shop staff"
+      );
+      handleOrderUpdate(updatedOrder);
+      toast.success(`GHN shipment cancelled for order #${order.id}.`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to cancel shipment.");
+    } finally {
+      setShipmentLoadingId(null);
+    }
   };
 
   const handleSaveStatus = async () => {
@@ -180,8 +275,10 @@ const StaffOrdersPage = () => {
                   <OrderRow
                     key={order.id}
                     order={order}
-                    onStatusUpdate={handleOrderUpdate} // Kept for potential other update types
                     onOpenModal={handleOpenModal}
+                    onShipmentAction={handleShipmentAction}
+                    onCancelShipment={handleCancelShipment}
+                    shipmentLoading={shipmentLoadingId === order.id}
                   />
                 ))}
               </tbody>
