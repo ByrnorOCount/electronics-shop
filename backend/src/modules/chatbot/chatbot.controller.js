@@ -1,8 +1,20 @@
 import httpStatus from "http-status";
 import ApiResponse from "../../core/utils/ApiResponse.js";
 import * as chatbotService from "./chatbot.service.js";
+import logger from "../../config/logger.js";
 
 export const chat = async (req, res, next) => {
+  const startedAt = Date.now();
+  let responseCharacters = 0;
+  logger.info("Chatbot HTTP stream opened", {
+    component: "chatbot",
+    event: "http_stream_opened",
+    ip: req.ip,
+    productId: req.body.productId ?? null,
+    historyLength: req.body.history?.length ?? 0,
+    messageLength: req.body.message?.length ?? 0,
+  });
+
   try {
     res.set({
       "Content-Type": "application/x-ndjson; charset=utf-8",
@@ -12,11 +24,30 @@ export const chat = async (req, res, next) => {
     res.write(`${JSON.stringify({ status: "loading" })}\n`);
 
     for await (const token of chatbotService.streamReply(req.body)) {
+      responseCharacters += token.length;
       res.write(`${JSON.stringify({ token })}\n`);
     }
 
+    logger.info("Chatbot HTTP stream completed", {
+      component: "chatbot",
+      event: "http_stream_completed",
+      ip: req.ip,
+      productId: req.body.productId ?? null,
+      durationMs: Date.now() - startedAt,
+      responseCharacters,
+    });
     res.end(`${JSON.stringify({ done: true })}\n`);
   } catch (error) {
+    logger.error("Chatbot HTTP stream failed", {
+      component: "chatbot",
+      event: "http_stream_failed",
+      ip: req.ip,
+      productId: req.body.productId ?? null,
+      durationMs: Date.now() - startedAt,
+      responseCharacters,
+      headersSent: res.headersSent,
+      error: error.message,
+    });
     if (res.headersSent) {
       res.end(`${JSON.stringify({ error: error.message })}\n`);
       return;

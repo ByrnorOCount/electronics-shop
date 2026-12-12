@@ -73,6 +73,7 @@ For Stripe test checkout, use the test Visa card `4242 4242 4242 4242`, any futu
 - **“Column does not exist” after updating code:** Run `npm run migrate --workspace=backend` against the development database, then restart the backend. Confirm `NODE_ENV=development` and that `DB_DATABASE` is the database used by the app.
 - **Frontend API errors:** Confirm the backend is listening on port 3001 and `VITE_API_BASE_URL` points to it. Restart Vite after changing `frontend\.env`.
 - **Inspect backend logs:** Development logs appear in the backend terminal and are also written to `backend\logs\all.log` and `backend\logs\error.log`.
+- **Chatbot logs:** `backend\logs\all.log` records chatbot request start/completion metadata, model and Ollama base URL, catalog/reference counts, duration, response size, and HTTP stream status. `backend\logs\error.log` also records Ollama and stream failures. Chat prompts and assistant answers are not written to logs.
 - **Stripe checkout stays on “Processing Your Order”:** Payment completion is delivered to the backend by a webhook. Install the Stripe CLI, run `stripe login`, then keep this running in a separate PowerShell window:
 
   ```powershell
@@ -88,6 +89,26 @@ The product assistant requires [Ollama for Windows](https://ollama.com/download)
 
 ```powershell
 ollama pull llama3.2
+```
+
+Start the Ollama server in a separate PowerShell window:
+
+```powershell
+ollama serve
+```
+
+You can optionally open an interactive chat with the model:
+
+```powershell
+ollama run llama3.2
+```
+
+Use these commands to check the installation and running server:
+
+```powershell
+ollama --version
+ollama list
+Invoke-RestMethod http://127.0.0.1:11434/api/tags
 ```
 
 The defaults are `OLLAMA_BASE_URL=http://127.0.0.1:11434` and `OLLAMA_MODEL=llama3.2` in `backend\.env.example`. If the assistant reports a connection error, check that Ollama is running and that the configured URL and model are available.

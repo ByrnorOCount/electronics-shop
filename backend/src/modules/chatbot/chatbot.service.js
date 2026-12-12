@@ -28,6 +28,8 @@ const getProductContext = async () => {
 };
 
 export async function* streamReply({ message, history = [], productId }) {
+  const startedAt = Date.now();
+  let responseTokens = 0;
   const [catalog, faqs] = await Promise.all([
     productId ? productService.getProductById(productId) : getProductContext(),
     supportService.getFaqs(),
@@ -44,6 +46,18 @@ export async function* streamReply({ message, history = [], productId }) {
       }))
     : catalog;
   const references = productId ? await researchProduct(catalog) : [];
+
+  logger.info("Chatbot request started", {
+    component: "chatbot",
+    event: "request_started",
+    model: env.OLLAMA_MODEL,
+    baseUrl: env.OLLAMA_BASE_URL,
+    productId: productId ?? null,
+    historyLength: history.length,
+    messageLength: message.length,
+    catalogSize: products.length,
+    referenceCount: references.length,
+  });
 
   const messages = [
     {
@@ -96,6 +110,7 @@ export async function* streamReply({ message, history = [], productId }) {
         const content = chunk.message?.content;
         if (content) {
           receivedContent = true;
+          responseTokens += content.length;
           yield content;
         }
       }
@@ -109,14 +124,29 @@ export async function* streamReply({ message, history = [], productId }) {
       const content = chunk.message?.content;
       if (content) {
         receivedContent = true;
+        responseTokens += content.length;
         yield content;
       }
     }
 
     if (!receivedContent) throw new Error("Ollama returned an empty response");
+    logger.info("Chatbot response completed", {
+      component: "chatbot",
+      event: "response_completed",
+      model: env.OLLAMA_MODEL,
+      productId: productId ?? null,
+      durationMs: Date.now() - startedAt,
+      responseCharacters: responseTokens,
+    });
   } catch (error) {
-    logger.error("Local Ollama chat request failed", {
-      message: error.message,
+    logger.error("Chatbot request failed", {
+      component: "chatbot",
+      event: "request_failed",
+      model: env.OLLAMA_MODEL,
+      baseUrl: env.OLLAMA_BASE_URL,
+      productId: productId ?? null,
+      durationMs: Date.now() - startedAt,
+      error: error.message,
     });
     throw new ApiError(
       httpStatus.SERVICE_UNAVAILABLE,
