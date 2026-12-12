@@ -96,6 +96,22 @@ router
     staffController.updateOrderStatus
   );
 
+router.post(
+  "/orders/:id/shipment",
+  validate(staffValidation.orderShipment),
+  staffController.createOrderShipment
+);
+router.get(
+  "/orders/:id/shipment",
+  validate(staffValidation.orderShipment),
+  staffController.trackOrderShipment
+);
+router.post(
+  "/orders/:id/shipment/cancel",
+  validate(staffValidation.cancelOrderShipment),
+  staffController.cancelOrderShipment
+);
+
 router
   .route("/support-tickets")
   .get(

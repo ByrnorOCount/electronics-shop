@@ -4,6 +4,8 @@ import ApiError from "../../core/utils/ApiError.js";
 import { createNotification } from "../notifications/notification.service.js";
 import * as productModel from "../products/product.model.js";
 import * as wishlistModel from "../wishlist/wishlist.model.js";
+import * as orderModel from "../orders/order.model.js";
+import * as shippingService from "../shipping/shipping.service.js";
 import logger from "../../config/logger.js";
 
 /**
@@ -149,6 +151,90 @@ export const updateOrderStatus = async (orderId, status) => {
   const items = await staffModel.findOrderItems(orderId);
 
   return { ...fullOrder, items };
+};
+
+export const createOrderShipment = async (orderId, staffUser) => {
+  const order = await orderModel.findOrderByIdWithItems(orderId);
+  if (!order) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Order not found.");
+  }
+  if (order.shipping_provider !== "ghn") {
+    throw new ApiError(
+      httpStatus.CONFLICT,
+      "This order does not have a GHN shipping quote."
+    );
+  }
+  if (order.ghn_order_code) return order;
+
+  const shipment = await shippingService.createShipment(order);
+  const update = {
+    ghn_order_code: shipment.orderCode,
+    ghn_status: shipment.status || "created",
+  };
+  if (shipment.expectedDeliveryTime) {
+    update.estimated_delivery = shipment.expectedDeliveryTime;
+  }
+  const updatedOrder = await orderModel.updateShippingDetails(orderId, update);
+  logger.info("GHN shipment created for order", {
+    orderId: Number(orderId),
+    staffId: staffUser.id,
+    ghnOrderCode: shipment.orderCode,
+  });
+  return updatedOrder;
+};
+
+export const cancelOrderShipment = async (
+  orderId,
+  reasonCode,
+  reason,
+  staffUser
+) => {
+  const order = await orderModel.findOrderByIdWithItems(orderId);
+  if (!order) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Order not found.");
+  }
+  if (order.shipping_provider !== "ghn" || !order.ghn_order_code) {
+    throw new ApiError(httpStatus.CONFLICT, "This order has no GHN shipment.");
+  }
+
+  await shippingService.cancelShipment(
+    order.ghn_order_code,
+    reasonCode,
+    reason
+  );
+  const updatedOrder = await orderModel.updateShippingDetails(orderId, {
+    ghn_status: "cancel",
+  });
+  logger.info("GHN shipment cancelled for order", {
+    orderId: Number(orderId),
+    staffId: staffUser.id,
+    ghnOrderCode: order.ghn_order_code,
+  });
+  return updatedOrder;
+};
+
+export const trackOrderShipment = async (orderId, staffUser) => {
+  const order = await orderModel.findOrderByIdWithItems(orderId);
+  if (!order) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Order not found.");
+  }
+  if (order.shipping_provider !== "ghn" || !order.ghn_order_code) {
+    throw new ApiError(httpStatus.CONFLICT, "This order has no GHN shipment.");
+  }
+
+  const tracking = await shippingService.trackShipment(order.ghn_order_code);
+  const update = { ghn_status: tracking.status };
+  if (tracking.expectedDeliveryTime) {
+    update.estimated_delivery = tracking.expectedDeliveryTime;
+  }
+  const updatedOrder = await orderModel.updateShippingDetails(orderId, update);
+  logger.info("GHN shipment status refreshed", {
+    orderId: Number(orderId),
+    staffId: staffUser.id,
+    ghnOrderCode: order.ghn_order_code,
+    ghnStatus: tracking.status,
+  });
+  return { ...updatedOrder, tracking };
 };
 
 /**

@@ -167,6 +167,43 @@ export const updateOrderStatus = async (req, res, next) => {
   }
 };
 
+export const createOrderShipment = async (req, res, next) => {
+  try {
+    const order = await staffService.createOrderShipment(
+      req.params.id,
+      req.user
+    );
+    res
+      .status(httpStatus.CREATED)
+      .json(new ApiResponse(httpStatus.CREATED, order));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const cancelOrderShipment = async (req, res, next) => {
+  try {
+    const order = await staffService.cancelOrderShipment(
+      req.params.id,
+      req.body.reasonCode,
+      req.body.reason,
+      req.user
+    );
+    res.status(httpStatus.OK).json(new ApiResponse(httpStatus.OK, order));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const trackOrderShipment = async (req, res, next) => {
+  try {
+    const order = await staffService.trackOrderShipment(req.params.id, req.user);
+    res.status(httpStatus.OK).json(new ApiResponse(httpStatus.OK, order));
+  } catch (error) {
+    next(error);
+  }
+};
+
 /**
  * @summary Get all support tickets
  * @route GET /api/staff/support-tickets

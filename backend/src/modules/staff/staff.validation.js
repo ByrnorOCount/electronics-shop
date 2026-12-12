@@ -46,6 +46,24 @@ export const updateOrderStatus = {
   }),
 };
 
+export const orderShipment = {
+  params: Joi.object().keys({
+    id: Joi.number().integer().required(),
+  }),
+};
+
+export const cancelOrderShipment = {
+  params: Joi.object().keys({
+    id: Joi.number().integer().required(),
+  }),
+  body: Joi.object().keys({
+    reasonCode: Joi.string()
+      .valid("GHN-CO001", "GHN-CO002", "GHN-CO003", "GHN-CANCEL-OTHER")
+      .required(),
+    reason: Joi.string().max(500).allow(""),
+  }),
+};
+
 export const getAllProducts = {
   query: Joi.object().keys({
     sortBy: Joi.string(),
