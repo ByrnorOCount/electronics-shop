@@ -35,7 +35,7 @@ app.use(cookieParser());
 app.use("/api/orders", webhookRouter);
 
 // Parse json request body for all other routes
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 
 // Initialize Passport and use session
 app.use(passport.initialize());

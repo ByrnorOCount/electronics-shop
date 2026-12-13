@@ -56,10 +56,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      shippingService.getProvinces(),
-      shippingService.getProvider(),
-    ])
+    Promise.all([shippingService.getProvinces(), shippingService.getProvider()])
       .then(([result, provider]) => {
         if (active) {
           setProvinces(result);
@@ -69,7 +66,7 @@ export default function CheckoutPage() {
       .catch((err) => {
         if (active) {
           setAddressError(
-            err.response?.data?.message || "Unable to load provinces."
+            err.response?.data?.message || "Unable to load provinces.",
           );
         }
       })
@@ -125,7 +122,7 @@ export default function CheckoutPage() {
       .catch((err) => {
         if (active) {
           setAddressError(
-            err.response?.data?.message || "Unable to load wards."
+            err.response?.data?.message || "Unable to load wards.",
           );
         }
       })
@@ -139,11 +136,11 @@ export default function CheckoutPage() {
   }, [address.provinceId, addressAttempt]);
 
   const isAddressComplete = Boolean(
-    address.recipientName.trim() &&
-      address.recipientPhone.trim() &&
-      address.street.trim() &&
-      address.provinceId &&
-      address.wardId
+    address.recipientName.trim().length >= 2 &&
+    /^[+0-9][0-9\s.-]{6,24}$/.test(address.recipientPhone.trim()) &&
+    address.street.trim().length >= 3 &&
+    address.provinceId &&
+    address.wardId,
   );
 
   useEffect(() => {
@@ -157,34 +154,38 @@ export default function CheckoutPage() {
       };
     }
 
-    setIsQuoteLoading(true);
-    setQuoteError("");
     setShippingQuote(null);
-    shippingService
-      .getShippingQuote(
-        {
-          ...address,
-          provinceId: Number(address.provinceId),
-          wardId: Number(address.wardId),
-        },
-        zone
-      )
-      .then((quote) => {
-        if (active) setShippingQuote(quote);
-      })
-      .catch((err) => {
-        if (active) {
-          setQuoteError(
-            err.response?.data?.message || "Unable to calculate shipping."
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setIsQuoteLoading(false);
-      });
+    setQuoteError("");
+    setIsQuoteLoading(true);
+
+    const timeoutId = window.setTimeout(() => {
+      shippingService
+        .getShippingQuote(
+          {
+            ...address,
+            provinceId: Number(address.provinceId),
+            wardId: Number(address.wardId),
+          },
+          zone,
+        )
+        .then((quote) => {
+          if (active) setShippingQuote(quote);
+        })
+        .catch((err) => {
+          if (active) {
+            setQuoteError(
+              err.response?.data?.message || "Unable to calculate shipping.",
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setIsQuoteLoading(false);
+        });
+    }, 600);
 
     return () => {
       active = false;
+      window.clearTimeout(timeoutId);
     };
   }, [zone, cartItems, quoteAttempt, address, isAddressComplete]);
 
@@ -223,7 +224,7 @@ export default function CheckoutPage() {
     if (!savedAddressId) return;
 
     const savedAddress = savedAddresses.find(
-      (entry) => entry.id === savedAddressId
+      (entry) => entry.id === savedAddressId,
     );
     if (!savedAddress) return;
 
@@ -261,27 +262,32 @@ export default function CheckoutPage() {
         entry.recipientPhone === nextEntry.recipientPhone &&
         entry.street === nextEntry.street &&
         entry.provinceId === nextEntry.provinceId &&
-        entry.wardId === nextEntry.wardId
+        entry.wardId === nextEntry.wardId,
     );
 
     let nextAddresses;
     if (matchingIndex >= 0) {
       nextAddresses = savedAddresses.map((entry, index) =>
         index === matchingIndex
-          ? { ...entry, zone: nextEntry.zone, paymentMethod: nextEntry.paymentMethod }
-          : entry
+          ? {
+              ...entry,
+              zone: nextEntry.zone,
+              paymentMethod: nextEntry.paymentMethod,
+            }
+          : entry,
       );
     } else {
       nextAddresses = [nextEntry, ...savedAddresses].slice(0, 5);
     }
 
     try {
-      const saved = await userService.saveSavedCheckoutInformation(nextAddresses);
+      const saved =
+        await userService.saveSavedCheckoutInformation(nextAddresses);
       setSavedAddresses(saved);
       toast.success("Checkout information saved.");
     } catch (err) {
       toast.error(
-        err.response?.data?.message || "Unable to save checkout information."
+        err.response?.data?.message || "Unable to save checkout information.",
       );
     }
   };
@@ -289,17 +295,19 @@ export default function CheckoutPage() {
   const removeSavedAddress = async (savedAddressId) => {
     if (!authUser) return;
     const nextAddresses = savedAddresses.filter(
-      (entry) => entry.id !== savedAddressId
+      (entry) => entry.id !== savedAddressId,
     );
     try {
-      const saved = await userService.saveSavedCheckoutInformation(nextAddresses);
+      const saved =
+        await userService.saveSavedCheckoutInformation(nextAddresses);
       setSavedAddresses(saved);
       if (selectedSavedAddressId === savedAddressId) {
         setSelectedSavedAddressId("");
       }
     } catch (err) {
       toast.error(
-        err.response?.data?.message || "Unable to remove saved checkout information."
+        err.response?.data?.message ||
+          "Unable to remove saved checkout information.",
       );
     }
   };
@@ -518,7 +526,9 @@ export default function CheckoutPage() {
                   required
                 >
                   <option value="">
-                    {isAddressLoading ? "Loading provinces…" : "Select province / city"}
+                    {isAddressLoading
+                      ? "Loading provinces…"
+                      : "Select province / city"}
                   </option>
                   {provinces.map((province) => (
                     <option key={province.id} value={province.id}>
@@ -538,9 +548,14 @@ export default function CheckoutPage() {
                   id="ward"
                   value={address.wardId}
                   onChange={(e) =>
-                    setAddress((current) => ({ ...current, wardId: e.target.value }))
+                    setAddress((current) => ({
+                      ...current,
+                      wardId: e.target.value,
+                    }))
                   }
-                  disabled={!address.provinceId || isWardsLoading || wards.length === 0}
+                  disabled={
+                    !address.provinceId || isWardsLoading || wards.length === 0
+                  }
                   className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm disabled:bg-gray-100"
                   required
                 >
@@ -602,12 +617,13 @@ export default function CheckoutPage() {
                 Some items need your attention
               </h2>
               <p className="text-sm text-amber-800 mb-3">
-                Available items remain in your cart. Resolve these items before continuing.
+                Available items remain in your cart. Resolve these items before
+                continuing.
               </p>
               <div className="space-y-3">
                 {unavailableItems.map((unavailable) => {
                   const cartItem = cartItems.find(
-                    (item) => item.id === unavailable.productId
+                    (item) => item.id === unavailable.productId,
                   );
                   return (
                     <div
@@ -650,26 +666,26 @@ export default function CheckoutPage() {
           )}
 
           {shippingProvider === "local" && (
-          <div>
-            <label
-              htmlFor="delivery-zone"
-              className="block text-sm font-medium text-gray-700"
-            >
-              Delivery area for local estimate
-            </label>
-            <select
-              id="delivery-zone"
-              value={zone}
-              onChange={(e) => setZone(e.target.value)}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-            >
-              {deliveryZones.map((deliveryZone) => (
-                <option key={deliveryZone.id} value={deliveryZone.id}>
-                  {deliveryZone.label}
-                </option>
-              ))}
-            </select>
-          </div>
+            <div>
+              <label
+                htmlFor="delivery-zone"
+                className="block text-sm font-medium text-gray-700"
+              >
+                Delivery area for local estimate
+              </label>
+              <select
+                id="delivery-zone"
+                value={zone}
+                onChange={(e) => setZone(e.target.value)}
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+              >
+                {deliveryZones.map((deliveryZone) => (
+                  <option key={deliveryZone.id} value={deliveryZone.id}>
+                    {deliveryZone.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
           <div>
             <p className="mt-2 text-sm text-gray-500" aria-live="polite">

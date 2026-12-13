@@ -35,7 +35,9 @@ export const errorHandler = (err, req, res, next) => {
     message = "An unexpected error occurred";
   }
 
-  logger.error(err.message, { stack: err.stack });
+  if (statusCode >= 500) {
+    logger.error(err.message, { stack: err.stack });
+  }
 
   const response = {
     success: false,

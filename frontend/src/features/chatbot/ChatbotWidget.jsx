@@ -9,14 +9,55 @@ const WELCOME_MESSAGE = {
   content:
     "Hi! Ask me about electronics, projects, or anything in our catalog.",
 };
+const ATTENTION_STORAGE_KEY = "chatbot_attention_dismissed";
+const CONVERSATION_STORAGE_KEY = "chatbot_conversation";
+
+const loadConversation = (product) => {
+  try {
+    const stored = JSON.parse(
+      window.localStorage.getItem(CONVERSATION_STORAGE_KEY) || "null",
+    );
+    if (
+      Array.isArray(stored) &&
+      stored.every(
+        (item) =>
+          item &&
+          ["user", "assistant"].includes(item.role) &&
+          typeof item.content === "string",
+      )
+    ) {
+      return stored.slice(-80);
+    }
+  } catch {}
+
+  return product
+    ? [
+        {
+          role: "assistant",
+          content: `Ask me about ${product.name}, its specifications, applications, or coding.`,
+        },
+      ]
+    : [WELCOME_MESSAGE];
+};
 
 const markdownComponents = {
   a: ({ href = "", children }) => {
-    if (/^\/(products\/\d+|support(?:\/[\w-]+)*)$/.test(href)) {
+    let internalHref = href;
+    try {
+      const url = new URL(href, window.location.origin);
+      if (
+        (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
+        /^\/(products\/\d+|support(?:\/[\w-]+)*)$/.test(url.pathname)
+      ) {
+        internalHref = url.pathname;
+      }
+    } catch {}
+
+    if (/^\/(products\/\d+|support(?:\/[\w-]+)*)$/.test(internalHref)) {
       return (
         <Link
           className="font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
-          to={href}
+          to={internalHref}
         >
           {children}
         </Link>
@@ -38,14 +79,18 @@ const markdownComponents = {
 
     return <>{children}</>;
   },
-  p: ({ children }) => <p className="my-1 first:mt-0 last:mb-0">{children}</p>,
+  p: ({ children }) => (
+    <p className="my-2 leading-6 first:mt-0 last:mb-0">{children}</p>
+  ),
   ul: ({ children }) => (
-    <ul className="my-2 list-disc space-y-1 pl-5">{children}</ul>
+    <ul className="my-2 list-disc space-y-1 pl-5 leading-6">{children}</ul>
   ),
   ol: ({ children }) => (
-    <ol className="my-2 list-decimal space-y-1 pl-5">{children}</ol>
+    <ol className="my-2 list-decimal space-y-1 pl-5 leading-6">{children}</ol>
   ),
-  li: ({ children }) => <li>{children}</li>,
+  li: ({ children }) => (
+    <li className="break-words leading-6 [&>p]:my-0">{children}</li>
+  ),
   strong: ({ children }) => (
     <strong className="font-semibold">{children}</strong>
   ),
@@ -56,39 +101,47 @@ function AssistantMarkdown({ children }) {
     .replace(/\r\n?/g, "\n")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
-    .replace(/:\n{2,}(?=(?:\*\*)?\[[^\]]+\]\(\/products\/\d+\))/g, ": ")
+    .replace(/(^|\n)(\d+[.)])\s*\n+(?=\S)/gm, "$1$2 ")
+    .replace(/(^|\n)([-*])\s*\n+(?=\S)/gm, "$1$2 ")
     .trim();
 
   return (
-    <ReactMarkdown components={markdownComponents}>{content}</ReactMarkdown>
+    <div className="chatbot-markdown whitespace-normal leading-6">
+      <ReactMarkdown components={markdownComponents}>{content}</ReactMarkdown>
+    </div>
   );
 }
 
 export default function ChatbotWidget({ product }) {
   const isEmbedded = Boolean(product);
   const [isOpen, setIsOpen] = useState(isEmbedded);
-  const [messages, setMessages] = useState(() => [WELCOME_MESSAGE]);
+  const [messages, setMessages] = useState(() => loadConversation(product));
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [streamingAnswer, setStreamingAnswer] = useState("");
   const [error, setError] = useState("");
+  const [showAttention, setShowAttention] = useState(() =>
+    window.localStorage.getItem(ATTENTION_STORAGE_KEY) !== "true",
+  );
   const inputRef = useRef(null);
   const transcriptRef = useRef(null);
+  const requestControllerRef = useRef(null);
 
   useEffect(() => {
     if (product) {
-      setMessages([
-        {
-          role: "assistant",
-          content: `Ask me about ${product.name}, its specifications, applications, or coding.`,
-        },
-      ]);
       setDraft("");
       setError("");
       setStreamingAnswer("");
       setIsOpen(true);
     }
-  }, [product?.id, product?.name]);
+  }, [product?.id]);
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      CONVERSATION_STORAGE_KEY,
+      JSON.stringify(messages.slice(-80)),
+    );
+  }, [messages]);
 
   useEffect(() => {
     transcriptRef.current?.scrollTo({
@@ -101,14 +154,62 @@ export default function ChatbotWidget({ product }) {
     if (isOpen && !isEmbedded) inputRef.current?.focus();
   }, [isOpen, isEmbedded]);
 
+  useEffect(() => {
+    const dismiss = () => setShowAttention(false);
+    const reactivate = (event) => {
+      if (event.detail?.eventType) {
+        window.localStorage.removeItem(ATTENTION_STORAGE_KEY);
+        setShowAttention(true);
+      }
+    };
+    window.addEventListener("chatbot-attention-dismiss", dismiss);
+    window.addEventListener("chatbot-attention", reactivate);
+    return () => {
+      window.removeEventListener("chatbot-attention-dismiss", dismiss);
+      window.removeEventListener("chatbot-attention", reactivate);
+    };
+  }, []);
+
+  const dismissAttention = () => {
+    window.localStorage.setItem(ATTENTION_STORAGE_KEY, "true");
+    setShowAttention(false);
+  };
+
+  const startNewConversation = () => {
+    if (
+      messages.length > 1 &&
+      !window.confirm("Start a new conversation and clear this chat?")
+    ) {
+      return;
+    }
+
+    requestControllerRef.current?.abort();
+    requestControllerRef.current = null;
+    setMessages(
+      product
+        ? [
+            {
+              role: "assistant",
+              content: `Ask me about ${product.name}, its specifications, applications, or coding.`,
+            },
+          ]
+        : [WELCOME_MESSAGE],
+    );
+    setDraft("");
+    setError("");
+    setStreamingAnswer("");
+    setIsSending(false);
+  };
+
   const sendMessage = async (event) => {
     event.preventDefault();
     const message = draft.trim();
     if (!message || isSending) return;
+    dismissAttention();
 
     const history = messages
       .slice(1)
-      .slice(-12)
+      .slice(-40)
       .map(({ role, content }) => ({ role, content }));
 
     setMessages((current) => [...current, { role: "user", content: message }]);
@@ -120,6 +221,7 @@ export default function ChatbotWidget({ product }) {
     let fullResponse = "";
     let pendingLine = "";
     let streamedText = "";
+    let finalizedText = "";
     let streamError = "";
 
     const handleLine = (line) => {
@@ -133,6 +235,10 @@ export default function ChatbotWidget({ product }) {
         if (event.token) {
           streamedText += event.token;
           setStreamingAnswer(streamedText);
+        }
+        if (typeof event.final === "string") {
+          finalizedText = event.final;
+          setStreamingAnswer(event.final);
         }
       } catch {
         streamError = "The assistant returned an invalid response.";
@@ -149,12 +255,16 @@ export default function ChatbotWidget({ product }) {
       lines.forEach(handleLine);
     };
 
+    const requestController = new AbortController();
+    requestControllerRef.current = requestController;
+
     try {
       const response = await api.post(
         "/chatbot",
         { message, history, ...(product ? { productId: product.id } : {}) },
         {
           responseType: "text",
+          signal: requestController.signal,
           onDownloadProgress: ({ event }) => {
             consumeResponse(event?.target?.responseText);
           },
@@ -167,9 +277,18 @@ export default function ChatbotWidget({ product }) {
         throw new Error("The assistant returned no answer.");
       setMessages((current) => [
         ...current,
-        { role: "assistant", content: streamedText.trim() },
+        {
+          role: "assistant",
+          content: (finalizedText || streamedText).trim(),
+        },
       ]);
     } catch (requestError) {
+      if (
+        requestError.code === "ERR_CANCELED" ||
+        requestController.signal.aborted
+      ) {
+        return;
+      }
       const responseBody = requestError.response?.data;
       let messageFromServer = responseBody?.message;
       if (typeof responseBody === "string") {
@@ -185,6 +304,9 @@ export default function ChatbotWidget({ product }) {
     } finally {
       setStreamingAnswer("");
       setIsSending(false);
+      if (requestControllerRef.current === requestController) {
+        requestControllerRef.current = null;
+      }
     }
   };
 
@@ -219,19 +341,29 @@ export default function ChatbotWidget({ product }) {
               <p className="text-xs text-indigo-800/75">
                 {product
                   ? "Specs, projects, and coding help"
-                  : "Local Llama 3.2"}
+                  : "Catalog and project guidance"}
               </p>
             </div>
-            {!isEmbedded && (
+            <div className="ml-3 flex shrink-0 items-center gap-1">
               <button
-                aria-label="Close product assistant"
-                className="rounded p-2 text-indigo-800 hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                onClick={() => setIsOpen(false)}
+                aria-label="Start a new conversation"
+                className="rounded px-2 py-1 text-xs font-semibold text-indigo-800 hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                onClick={startNewConversation}
                 type="button"
               >
-                <Icon name="x" className="h-5 w-5" />
+                New chat
               </button>
-            )}
+              {!isEmbedded && (
+                <button
+                  aria-label="Close product assistant"
+                  className="rounded p-2 text-indigo-800 hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  onClick={() => setIsOpen(false)}
+                  type="button"
+                >
+                  <Icon name="x" className="h-5 w-5" />
+                </button>
+              )}
+            </div>
           </header>
 
           <div
@@ -241,9 +373,9 @@ export default function ChatbotWidget({ product }) {
           >
             {messages.map((item, index) => (
               <div
-                className={`max-w-[88%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-5 ${
+                className={`max-w-[88%] rounded-lg px-3 py-2 text-sm leading-6 ${
                   item.role === "user"
-                    ? "ml-auto bg-indigo-600 text-white"
+                    ? "ml-auto whitespace-pre-wrap bg-indigo-600 text-white"
                     : "mr-auto whitespace-normal border border-amber-100 bg-white text-gray-800"
                 }`}
                 key={`${index}-${item.role}`}
@@ -262,7 +394,7 @@ export default function ChatbotWidget({ product }) {
             )}
             {streamingAnswer && (
               <div
-                className="mr-auto max-w-[88%] whitespace-normal rounded-lg border border-amber-100 bg-white px-3 py-2 text-sm leading-5 text-gray-800"
+                className="mr-auto max-w-[88%] whitespace-normal rounded-lg border border-amber-100 bg-white px-3 py-2 text-sm leading-6 text-gray-800"
                 role="status"
               >
                 <AssistantMarkdown>{streamingAnswer}</AssistantMarkdown>
@@ -319,17 +451,31 @@ export default function ChatbotWidget({ product }) {
       )}
 
       {!isEmbedded && (
-        <button
-          aria-expanded={isOpen}
-          aria-label={
-            isOpen ? "Close product assistant" : "Open product assistant"
-          }
-          className="flex h-14 items-center gap-2 rounded-full bg-indigo-600 px-5 text-sm font-semibold text-white shadow-lg transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
-          onClick={() => setIsOpen((open) => !open)}
-          type="button"
-        >
-          <Icon name={isOpen ? "x" : "message-circle"} className="h-5 w-5" />
-        </button>
+        <div className="relative">
+          {showAttention && !isOpen && (
+            <span
+              aria-label="New assistant guidance available"
+              className="absolute -right-1 -top-1 z-10 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-yellow-50 bg-red-600 px-1 text-[10px] font-bold text-white"
+              role="status"
+            >
+              1
+            </span>
+          )}
+          <button
+            aria-expanded={isOpen}
+            aria-label={
+              isOpen ? "Close product assistant" : "Open product assistant"
+            }
+            className="flex h-14 items-center gap-2 rounded-full bg-indigo-600 px-5 text-sm font-semibold text-white shadow-lg transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
+            onClick={() => {
+              if (!isOpen) dismissAttention();
+              setIsOpen((open) => !open);
+            }}
+            type="button"
+          >
+            <Icon name={isOpen ? "x" : "message-circle"} className="h-5 w-5" />
+          </button>
+        </div>
       )}
     </div>
   );

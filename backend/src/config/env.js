@@ -45,7 +45,38 @@ const envVarsSchema = Joi.object()
       .uri()
       .default("http://127.0.0.1:11434")
       .description("Local Ollama server URL"),
-    OLLAMA_MODEL: Joi.string().default("llama3.2").description("Ollama model"),
+    OLLAMA_MODEL: Joi.string()
+      .default("llama3.2:1b")
+      .description("Ollama model"),
+    CHATBOT_REQUEST_TIMEOUT_MS: Joi.number()
+      .integer()
+      .positive()
+      .default(120_000),
+    CHATBOT_NUM_PREDICT: Joi.number()
+      .integer()
+      .positive()
+      .default(320),
+    CHATBOT_MAX_HISTORY: Joi.number().integer().positive().default(40),
+    CHATBOT_MAX_HISTORY_CONTENT_LENGTH: Joi.number()
+      .integer()
+      .positive()
+      .default(12_000),
+    CHATBOT_MAX_MESSAGE_LENGTH: Joi.number()
+      .integer()
+      .positive()
+      .default(4000),
+    CHATBOT_MAX_CONCURRENT: Joi.number()
+      .integer()
+      .positive()
+      .default(1),
+    CHATBOT_RATE_LIMIT_WINDOW_MS: Joi.number()
+      .integer()
+      .positive()
+      .default(60_000),
+    CHATBOT_RATE_LIMIT_MAX: Joi.number()
+      .integer()
+      .positive()
+      .default(10),
 
     // Shipping & Currency
     USD_TO_VND_RATE: Joi.number()
