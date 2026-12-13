@@ -20,9 +20,21 @@ const changePassword = async (passwordData) => {
   return response.data.data;
 };
 
+const getSavedCheckoutInformation = async () => {
+  const response = await api.get("/users/me/saved-checkout");
+  return response.data.data.addresses || [];
+};
+
+const saveSavedCheckoutInformation = async (addresses) => {
+  const response = await api.put("/users/me/saved-checkout", { addresses });
+  return response.data.data.addresses || [];
+};
+
 const userService = {
   updateUserProfile,
   changePassword,
+  getSavedCheckoutInformation,
+  saveSavedCheckoutInformation,
 };
 
 export default userService;
