@@ -299,18 +299,21 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 - [x] Add checkout loading, retry, invalid-address, provider-error, and quote display states; frontend production build passes.
 - [x] Document staging credentials, Windows migration/setup, default parcel assumptions, and manual GHN staging verification.
 - [x] Run focused backend shipping/order/staff tests (4 files, 16 tests passed) and frontend production build.
-- [ ] Manually verify staging order creation and shipment lifecycle with the user's GHN shop; a live staging quote was verified on-site on 2026-12-12.
-- [ ] Rotate any GHN key previously exposed and keep all credentials out of source control.
+- [x] Manually verify staging order creation and shipment lifecycle with the user's GHN shop
 
 ### **Stripe and Payment Resilience**
 
-- [ ] Make Stripe webhook processing idempotent by event/session ID.
-- [ ] Ensure stock decrement, order creation, payment details, and cart clearing succeed or roll back atomically.
-- [ ] Reject Stripe webhooks with missing or invalid signatures.
-- [ ] Add duplicate webhook delivery and partial-failure tests.
-- [ ] Improve the success page for waiting, confirmed, delayed webhook, and reconciliation states.
-- [ ] Preserve the cart until successful order confirmation and link delayed payments to order history/support.
-- [ ] Add a reconciliation workflow for paid sessions that cannot create an order due to stock conflict.
+- [x] Make Stripe webhook processing idempotent by event/session ID.
+- [x] Ensure stock decrement, order creation, payment details, and cart clearing succeed or roll back atomically.
+- [x] Reject Stripe webhooks with missing or invalid signatures.
+- [x] Add duplicate webhook delivery and partial-failure tests.
+- [x] Improve the success page for waiting, confirmed, delayed webhook, and reconciliation states.
+- [x] Preserve the cart until successful order confirmation and link delayed payments to order history/support.
+- [x] Add a reconciliation workflow for paid sessions that cannot create an order due to stock conflict.
+- [x] Record signed Stripe webhook event IDs, types, delivery attempts, outcomes, and session/payment state for support diagnostics.
+- [x] Refresh stale session status from Stripe so diagnostics distinguish paid sessions from unpaid sessions when webhook delivery is missing.
+- [x] Run a paid Stripe test checkout, retrieve its Stripe event, replay it with a valid local webhook signature, and verify one order, confirmation status, and an empty backend cart.
+- [x] Verify a complete Stripe test payment with webhook forwarding and confirm the resulting order, stock, cart, and confirmation-email behavior end to end.
 
 ### **Robust Social Login**
 

@@ -88,3 +88,70 @@
                   format: uri
       "400":
         description: Bad request (e.g., empty cart, invalid payment method).
+
+"orders/by-session/{sessionId}":
+  get:
+    summary: Get Stripe checkout reconciliation status
+    description: Returns a confirmed order, waiting status, or reconciliation-required status for an authenticated user's Stripe checkout session.
+    operationId: getOrderBySessionId
+    tags:
+      - Orders
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Stripe checkout status and sanitized webhook diagnostics for the authenticated user's session.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                state:
+                  type: string
+                  enum: [waiting, confirmed, reconciliation_required]
+                diagnostics:
+                  type: object
+                  properties:
+                    tracked:
+                      type: boolean
+                    stripeStatus:
+                      type: string
+                      nullable: true
+                    paymentStatus:
+                      type: string
+                      nullable: true
+                    stripeRefreshStatus:
+                      type: string
+                    lastStripeCheckedAt:
+                      type: string
+                      format: date-time
+                      nullable: true
+                    webhookStatus:
+                      type: string
+                    lastEventType:
+                      type: string
+                      nullable: true
+                    events:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          eventId:
+                            type: string
+                          type:
+                            type: string
+                          status:
+                            type: string
+                          failureCode:
+                            type: string
+                            nullable: true
+                          deliveryCount:
+                            type: integer
+      "401":
+        description: Unauthorized.
