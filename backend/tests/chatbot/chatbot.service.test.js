@@ -16,6 +16,7 @@ import * as productService from "../../src/modules/products/product.service.js";
 import * as supportService from "../../src/modules/support/support.service.js";
 import { researchProduct } from "../../src/modules/chatbot/webResearch.service.js";
 import { reply } from "../../src/modules/chatbot/chatbot.service.js";
+import { streamReply } from "../../src/modules/chatbot/chatbot.service.js";
 
 describe("chatbot service", () => {
   beforeEach(() => {
@@ -91,6 +92,178 @@ describe("chatbot service", () => {
     ).rejects.toMatchObject({
       statusCode: 503,
       message: expect.stringContaining("local model did not finish"),
+    });
+  });
+
+  it("loads every catalog page into assistant context", async () => {
+    productService.getProducts
+      .mockResolvedValueOnce({
+        products: [
+          { id: 42, name: "Laptop A", stock: 4, price: "900" },
+        ],
+        totalPages: 2,
+      })
+      .mockResolvedValueOnce({
+        products: [
+          { id: 43, name: "Laptop B", stock: 2, price: "800" },
+        ],
+        totalPages: 2,
+      });
+    fetch.mockResolvedValue(ollamaResponse(["Both laptops are available."]));
+
+    await reply({ message: "Compare all laptops" });
+
+    expect(productService.getProducts).toHaveBeenCalledTimes(2);
+    expect(productService.getProducts).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ page: 1, limit: 100 }),
+    );
+    expect(productService.getProducts).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ page: 2, limit: 100 }),
+    );
+    const payload = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(payload.messages[0].content).toContain('"id":42');
+    expect(payload.messages[0].content).toContain('"id":43');
+  });
+
+  it("adds a deterministic catalog ranking for cheapest questions", async () => {
+    productService.getProducts.mockResolvedValue({
+      products: [
+        { id: 42, name: "Expensive item", stock: 4, price: "900" },
+        { id: 43, name: "Cheap item", stock: 2, price: "50" },
+      ],
+      totalPages: 1,
+    });
+    fetch.mockResolvedValue(ollamaResponse(["Cheap item is cheapest."]));
+
+    await reply({ message: "What are the three cheapest items?" });
+
+    const payload = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(payload.messages[0].content).toContain(
+      "Computed catalog ranking",
+    );
+    expect(payload.messages[0].content).toContain('"name":"Cheap item"');
+  });
+
+  it("rejects malformed Ollama streams", async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("{not-json}\n"));
+          controller.close();
+        },
+      }),
+    });
+
+    await expect(reply({ message: "Help" })).rejects.toMatchObject({
+      statusCode: 503,
+    });
+  });
+
+  it("rejects empty Ollama output", async () => {
+    fetch.mockResolvedValue(ollamaResponse(["", ""]));
+
+    await expect(reply({ message: "Help" })).rejects.toMatchObject({
+      statusCode: 503,
+    });
+  });
+
+  it("returns a timeout error when Ollama aborts", async () => {
+    const timeoutError = new Error("The operation was aborted");
+    timeoutError.name = "AbortError";
+    fetch.mockRejectedValue(timeoutError);
+
+    await expect(reply({ message: "Help" })).rejects.toMatchObject({
+      statusCode: 408,
+    });
+  });
+
+  it("uses only in-stock catalog entries for general recommendations", async () => {
+    productService.getProducts.mockResolvedValue({
+      products: [
+        {
+          id: 42,
+          name: "Laptop A",
+          brand: "Electro",
+          category_name: "Laptops",
+          description: "Lightweight laptop",
+          price: "900",
+          stock: 4,
+        },
+        {
+          id: 43,
+          name: "Laptop B",
+          brand: "Electro",
+          category_name: "Laptops",
+          description: "Unavailable laptop",
+          price: "800",
+          stock: 0,
+        },
+      ],
+    });
+    fetch.mockResolvedValue(ollamaResponse(["[Laptop A](/products/42)"]));
+
+    await reply({ message: "Recommend a laptop" });
+
+    const payload = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(payload.messages[0].content).toContain('"id":42');
+    expect(payload.messages[0].content).not.toContain('"id":43');
+  });
+
+  it("turns catalog product names into real in-stock product links", async () => {
+    fetch.mockResolvedValue(
+      ollamaResponse(["Try **Laptop A** for the project."]),
+    );
+
+    const answer = await reply({ message: "Recommend a laptop" });
+
+    expect(answer).toBe("Try **Laptop A** for the project.");
+  });
+
+  it("rewrites absolute localhost catalog links to the real in-stock product", async () => {
+    fetch.mockResolvedValue(
+      ollamaResponse([
+        "1. [Laptop A](http://localhost:3100/products/999) - lightweight.",
+      ]),
+    );
+
+    const answer = await reply({ message: "Recommend a laptop" });
+
+    expect(answer).toBe(
+      "1. [Laptop A](http://localhost:3100/products/999) - lightweight.",
+    );
+  });
+
+  it("provides a normalized final response after streamed tokens", async () => {
+    fetch.mockResolvedValue(ollamaResponse(["Try Laptop A for this project."]));
+
+    const events = [];
+    for await (const event of streamReply({ message: "Recommend a laptop" })) {
+      events.push(event);
+    }
+
+    expect(events[0]).toBe("Try Laptop A for this project.");
+    expect(events.at(-1)).toEqual({
+      final: "Try [Laptop A](/products/42) for this project.",
+    });
+  });
+
+  it("replaces absolute localhost links in the final response", async () => {
+    fetch.mockResolvedValue(
+      ollamaResponse([
+        "Use [Laptop A](http://localhost:3100/products/999) for this project.",
+      ]),
+    );
+
+    const events = [];
+    for await (const event of streamReply({ message: "Recommend a laptop" })) {
+      events.push(event);
+    }
+
+    expect(events.at(-1)).toEqual({
+      final: "Use [Laptop A](/products/42) for this project.",
     });
   });
 

@@ -60,18 +60,28 @@ export const ghnRequest = async (path, { method = "GET", body } = {}) => {
   }
 
   if (!response.ok || Number(payload.code) !== 200) {
-    logger.warn("GHN rejected a shipping request", {
-      component: "shipping",
-      provider: "ghn",
-      path,
-      status: response.status,
-      providerCode: payload.code,
-      providerError: payload.code_message,
-    });
-    if (payload.code_message === "WARD_IS_INVALID") {
+    const expectedAddressError =
+      payload.code_message === "WARD_IS_INVALID" ||
+      payload.code_message === "SEND_WARD_IS_INVALID";
+    if (!expectedAddressError) {
+      logger.warn("GHN rejected a shipping request", {
+        component: "shipping",
+        provider: "ghn",
+        path,
+        status: response.status,
+        providerCode: payload.code,
+        providerError: payload.code_message,
+      });
+    }
+    if (
+      payload.code_message === "WARD_IS_INVALID" ||
+      payload.code_message === "SEND_WARD_IS_INVALID"
+    ) {
       throw new ApiError(
         httpStatus.UNPROCESSABLE_ENTITY,
-        "GHN could not validate the selected delivery address."
+        payload.code_message === "SEND_WARD_IS_INVALID"
+          ? "GHN could not validate the configured pickup address."
+          : "GHN could not validate the selected delivery address."
       );
     }
     throw new ApiError(

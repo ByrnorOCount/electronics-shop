@@ -6,6 +6,10 @@ import logger from "../../config/logger.js";
 export const chat = async (req, res, next) => {
   const startedAt = Date.now();
   let responseCharacters = 0;
+  const abortController = new AbortController();
+  req.on("close", () => {
+    if (!res.writableEnded) abortController.abort();
+  });
   logger.info("Chatbot HTTP stream opened", {
     component: "chatbot",
     event: "http_stream_opened",
@@ -23,9 +27,16 @@ export const chat = async (req, res, next) => {
     });
     res.write(`${JSON.stringify({ status: "loading" })}\n`);
 
-    for await (const token of chatbotService.streamReply(req.body)) {
-      responseCharacters += token.length;
-      res.write(`${JSON.stringify({ token })}\n`);
+    for await (const token of chatbotService.streamReply({
+      ...req.body,
+      signal: abortController.signal,
+    })) {
+      if (typeof token === "string") {
+        responseCharacters += token.length;
+        res.write(`${JSON.stringify({ token })}\n`);
+      } else if (token?.final) {
+        res.write(`${JSON.stringify({ final: token.final })}\n`);
+      }
     }
 
     logger.info("Chatbot HTTP stream completed", {
@@ -54,4 +65,11 @@ export const chat = async (req, res, next) => {
     }
     next(error);
   }
+};
+
+export const health = async (req, res) => {
+  const diagnostics = await chatbotService.getProviderHealth();
+  res.status(
+    diagnostics.status === "ready" ? httpStatus.OK : httpStatus.SERVICE_UNAVAILABLE,
+  ).json(diagnostics);
 };
