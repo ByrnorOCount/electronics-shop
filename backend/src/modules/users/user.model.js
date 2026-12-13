@@ -52,6 +52,21 @@ export const update = async (id, updateData) => {
   return updatedUser;
 };
 
+export const getSavedCheckoutInformation = async (id) => {
+  const user = await db("users")
+    .where({ id })
+    .select("saved_checkout_information")
+    .first();
+  return user?.saved_checkout_information || [];
+};
+
+export const updateSavedCheckoutInformation = async (id, addresses) => {
+  await db("users")
+    .where({ id })
+    .update({ saved_checkout_information: JSON.stringify(addresses) });
+  return addresses;
+};
+
 /**
  * Finds a user by their email verification token.
  * @param {string} token - The hashed verification token.

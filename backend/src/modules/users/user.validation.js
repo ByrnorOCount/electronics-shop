@@ -43,3 +43,23 @@ export const verifyEmail = {
     token: Joi.string().required(),
   }),
 };
+
+const savedCheckoutAddress = Joi.object({
+  id: Joi.string().trim().min(1).max(100).required(),
+  recipientName: Joi.string().trim().min(2).max(100).required(),
+  recipientPhone: Joi.string()
+    .trim()
+    .pattern(/^[+0-9][0-9\s.-]{6,24}$/)
+    .required(),
+  street: Joi.string().trim().min(3).max(200).required(),
+  provinceId: Joi.number().integer().positive().required(),
+  wardId: Joi.number().integer().positive().required(),
+  zone: Joi.string().valid("local", "nearby", "regional", "remote").required(),
+  paymentMethod: Joi.string().valid("cod", "stripe").required(),
+}).unknown(false);
+
+export const savedCheckoutInformation = {
+  body: Joi.object({
+    addresses: Joi.array().items(savedCheckoutAddress).max(5).required(),
+  }),
+};

@@ -43,6 +43,38 @@ export const updateUserProfile = async (req, res, next) => {
   }
 };
 
+export const getSavedCheckoutInformation = async (req, res, next) => {
+  try {
+    const addresses =
+      await userService.getSavedCheckoutInformation(req.user.id);
+    res
+      .status(httpStatus.OK)
+      .json(new ApiResponse(httpStatus.OK, { addresses }));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const saveCheckoutInformation = async (req, res, next) => {
+  try {
+    const addresses = await userService.saveCheckoutInformation(
+      req.user.id,
+      req.body.addresses
+    );
+    res
+      .status(httpStatus.OK)
+      .json(
+        new ApiResponse(
+          httpStatus.OK,
+          { addresses },
+          "Checkout information saved."
+        )
+      );
+  } catch (error) {
+    next(error);
+  }
+};
+
 /**
  * Change user password.
  * @route POST /api/users/change-password

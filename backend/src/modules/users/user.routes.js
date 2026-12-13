@@ -15,6 +15,20 @@ router
   .get(authenticate, isAuthenticated, userController.getUserProfile)
   .put(authenticate, isAuthenticated, userController.updateUserProfile);
 
+router
+  .route("/me/saved-checkout")
+  .get(
+    authenticate,
+    isAuthenticated,
+    userController.getSavedCheckoutInformation
+  )
+  .put(
+    authenticate,
+    isAuthenticated,
+    validate(userValidation.savedCheckoutInformation),
+    userController.saveCheckoutInformation
+  );
+
 // --- Public Routes ---
 // These routes are for account management and do not require an active session.
 router.post(

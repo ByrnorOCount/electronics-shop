@@ -18,6 +18,12 @@ export const updateUser = async (userId, updateData) => {
   return updatedUser;
 };
 
+export const getSavedCheckoutInformation = async (userId) =>
+  userModel.getSavedCheckoutInformation(userId);
+
+export const saveCheckoutInformation = async (userId, addresses) =>
+  userModel.updateSavedCheckoutInformation(userId, addresses);
+
 export const changeUserPassword = async (
   userId,
   currentPassword,
