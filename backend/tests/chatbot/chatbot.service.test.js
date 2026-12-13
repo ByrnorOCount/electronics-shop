@@ -135,15 +135,44 @@ describe("chatbot service", () => {
       ],
       totalPages: 1,
     });
-    fetch.mockResolvedValue(ollamaResponse(["Cheap item is cheapest."]));
+    const events = [];
+    for await (const event of streamReply({
+      message: "What are the three cheapest items?",
+    })) {
+      events.push(event);
+    }
 
-    await reply({ message: "What are the three cheapest items?" });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(events.at(-1)).toEqual({
+      final: expect.stringContaining("[Cheap item](/products/43)"),
+    });
+  });
 
-    const payload = JSON.parse(fetch.mock.calls[0][1].body);
-    expect(payload.messages[0].content).toContain(
-      "Computed catalog ranking",
+  it("returns deterministic cheapest and most-expensive answers without Ollama", async () => {
+    productService.getProducts.mockResolvedValue({
+      products: [
+        { id: 42, name: "Cheap item", stock: 4, price: "5.50" },
+        { id: 43, name: "Middle item", stock: 2, price: "10.00" },
+        { id: 44, name: "Expensive item", stock: 1, price: "55.00" },
+        { id: 45, name: "Unavailable item", stock: 0, price: "0.50" },
+      ],
+      totalPages: 1,
+    });
+
+    const events = [];
+    for await (const event of streamReply({
+      message: "What are the 2 cheapest and 2 most expensive items?",
+    })) {
+      events.push(event);
+    }
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(events[0]).toContain(
+      "[Expensive item](/products/44)",
     );
-    expect(payload.messages[0].content).toContain('"name":"Cheap item"');
+    expect(events.at(-1)).toEqual({
+      final: expect.stringContaining("[Cheap item](/products/42)"),
+    });
   });
 
   it("rejects malformed Ollama streams", async () => {

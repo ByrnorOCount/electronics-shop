@@ -182,6 +182,60 @@ const getRankingContext = (message, products) => {
   )}`;
 };
 
+const getDeterministicRankingReply = (message, products) => {
+  const query = message.toLocaleLowerCase();
+  const isCheapest = /cheapest|lowest|least expensive/.test(query);
+  const isExpensive = /most expensive|highest|priciest/.test(query);
+  if (!isCheapest && !isExpensive) return null;
+
+  const sourceProducts = Array.isArray(products) ? products : [products];
+  const countMatch = query.match(/\b(\d+)\b/);
+  const count = Math.max(1, Math.min(Number(countMatch?.[1] || 3), 20));
+  const available = sourceProducts
+    .filter((product) => Number(product.stock) > 0)
+    .filter((product) => product.price !== null && product.price !== undefined)
+    .map((product) => ({
+      ...product,
+      numericPrice: Number(product.price),
+    }))
+    .filter((product) => Number.isFinite(product.numericPrice));
+
+  const formatList = (items) =>
+    items
+      .map(
+        (product, index) =>
+          `${index + 1}. [${product.name}](/products/${product.id}) - $${product.numericPrice.toFixed(2)}`,
+      )
+      .join("\n");
+
+  const sections = [];
+  if (isExpensive) {
+    const items = [...available]
+      .sort(
+        (left, right) =>
+          right.numericPrice - left.numericPrice ||
+          left.name.localeCompare(right.name),
+      )
+      .slice(0, count);
+    sections.push(
+      `The ${count} most expensive in-stock items are:\n\n${formatList(items)}`,
+    );
+  }
+  if (isCheapest) {
+    const items = [...available]
+      .sort(
+        (left, right) =>
+          left.numericPrice - right.numericPrice ||
+          left.name.localeCompare(right.name),
+      )
+      .slice(0, count);
+    sections.push(
+      `The ${count} cheapest in-stock items are:\n\n${formatList(items)}`,
+    );
+  }
+  return sections.join("\n\n");
+};
+
 export async function* streamReply({
   message,
   history = [],
@@ -227,6 +281,23 @@ export async function* streamReply({
       : catalog.filter((product) => Number(product.stock) > 0);
     const references = productId ? await researchProduct(catalog) : [];
     const rankingContext = getRankingContext(message, catalog);
+    const deterministicRanking = productId
+      ? null
+      : getDeterministicRankingReply(message, catalog);
+
+    if (deterministicRanking) {
+      logger.info("Chatbot deterministic ranking completed", {
+        component: "chatbot",
+        event: "response_completed",
+        model: "catalog",
+        productId: null,
+        durationMs: Date.now() - startedAt,
+        responseCharacters: deterministicRanking.length,
+      });
+      yield deterministicRanking;
+      yield { final: deterministicRanking };
+      return;
+    }
 
     logger.info("Chatbot request started", {
       component: "chatbot",
