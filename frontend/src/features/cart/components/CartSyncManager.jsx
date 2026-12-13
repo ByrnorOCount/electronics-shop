@@ -27,10 +27,13 @@ const CartSyncManager = () => {
       // We need to get the latest cart items from the store *inside* the async function,
       // not from the component's render scope, to avoid stale data.
       const { items: currentLocalCart } = store.getState().cart;
+      const guestCartItems = currentLocalCart.filter(
+        (item) => !item.cartItemId
+      );
 
-      if (currentLocalCart.length > 0) {
+      if (guestCartItems.length > 0) {
         // 1. If there's a guest cart, sync it.
-        const itemsToSync = currentLocalCart.map((item) => ({
+        const itemsToSync = guestCartItems.map((item) => ({
           productId: item.id,
           quantity: item.qty,
         }));

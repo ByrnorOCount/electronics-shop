@@ -16,11 +16,12 @@ export default function CheckoutSuccessPage() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
-  const [isSearching, setIsSearching] = useState(true);
+  const [status, setStatus] = useState("waiting");
+  const [reconciliation, setReconciliation] = useState(null);
+  const [diagnostics, setDiagnostics] = useState(null);
   const sessionId = searchParams.get("session_id");
   const attempts = useRef(0);
-  const pollingStarted = useRef(false); // Flag to prevent double execution in StrictMode
-  const maxAttempts = 10; // Poll for a total of 20 seconds
+  const maxAttempts = 15;
 
   useEffect(() => {
     if (!sessionId) {
@@ -29,54 +30,140 @@ export default function CheckoutSuccessPage() {
       return;
     }
 
-    // Prevent the effect from running twice in development due to StrictMode
-    if (pollingStarted.current) {
-      return;
-    }
+    let active = true;
+    let timeoutId;
+    attempts.current = 0;
+    setStatus("waiting");
+    setReconciliation(null);
 
-    // The order is created via a backend webhook, which can take a few seconds.
-    // We need to poll the backend to find the order associated with this session.
     const findOrder = async () => {
       attempts.current += 1;
       logger.info(`Searching for order... Attempt ${attempts.current}`);
 
       try {
-        const order = await orderService.getOrderBySessionId(sessionId);
-        if (order) {
-          setIsSearching(false);
+        const result = await orderService.getOrderBySessionId(sessionId);
+        if (!active) return;
+        setDiagnostics(result?.diagnostics || null);
+        if (result?.state === "confirmed" && result.order) {
+          dispatch(clearCart());
           toast.success("Payment successful! Your order has been confirmed.");
-          // Redirect to the confirmation page, passing the order details.
           navigate("/order-confirmation", {
-            state: { order },
+            state: { order: result.order },
             replace: true,
           });
-          return; // Stop polling
+          return;
+        }
+        if (result?.state === "reconciliation_required") {
+          setStatus("reconciliation");
+          setReconciliation(result.reconciliation);
+          return;
         }
       } catch (error) {
-        // This is expected if the order isn't created yet, so we don't show a toast.
         logger.warn("Order not found yet, will retry.", error);
       }
 
+      if (!active) return;
       if (attempts.current >= maxAttempts) {
-        setIsSearching(false);
-        toast.error(
-          "Could not confirm order automatically. Please check your order history or contact support."
-        );
-        navigate("/orders");
+        setStatus("delayed");
+        return;
       }
+      timeoutId = setTimeout(findOrder, 2000);
     };
 
-    // Start polling immediately, then set an interval.
-    pollingStarted.current = true; // Set the flag
-    const intervalId = setInterval(findOrder, 2000); // Poll every 2 seconds
+    findOrder();
 
-    // Clear cart immediately on success page
-    dispatch(clearCart());
-    findOrder(); // Initial check
-
-    // Cleanup function to stop polling if the component unmounts
-    return () => clearInterval(intervalId);
+    return () => {
+      active = false;
+      clearTimeout(timeoutId);
+    };
   }, [sessionId, navigate, dispatch]);
+
+  if (status === "reconciliation") {
+    return (
+      <main className="flex-grow flex flex-col items-center justify-center text-center px-4">
+        <h1 className="text-2xl font-semibold">Payment Received - Reconciliation Needed</h1>
+        <p className="text-gray-600 mt-3 max-w-xl">
+          Your payment succeeded, but we could not create the order because stock changed.
+          Do not pay again. Our support team has been notified.
+        </p>
+        {reconciliation?.unavailableItems?.length > 0 && (
+          <p className="text-sm text-gray-500 mt-2">
+            {reconciliation.unavailableItems.length} item(s) need stock reconciliation.
+          </p>
+        )}
+        <div className="mt-5 flex gap-3">
+          <button className="px-4 py-2 rounded bg-blue-600 text-white" onClick={() => navigate("/support")}>
+            Contact support
+          </button>
+          <button className="px-4 py-2 rounded border" onClick={() => navigate("/orders")}>
+            View order history
+          </button>
+        </div>
+        <p className="text-xs text-gray-500 mt-4">Stripe session: {sessionId}</p>
+      </main>
+    );
+  }
+
+  if (status === "delayed") {
+    return (
+      <main className="flex-grow flex flex-col items-center justify-center text-center px-4">
+        <h1 className="text-2xl font-semibold">Payment Confirmation is Delayed</h1>
+        <p className="text-gray-600 mt-3 max-w-xl">
+          Stripe returned you to the shop, but order confirmation has not arrived.
+          Your cart is still retained. Check order history or contact support
+          before retrying checkout.
+        </p>
+        <section className="mt-4 max-w-xl rounded border p-4 text-left text-sm">
+          <h2 className="font-semibold">Checkout diagnostics</h2>
+          {diagnostics?.tracked ? (
+            <>
+              {diagnostics.paymentStatus === "paid" &&
+                diagnostics.webhookStatus !== "order_created" && (
+                  <p className="font-semibold text-amber-700">
+                    Stripe confirms payment, but the webhook has not created
+                    your order yet. Do not pay again.
+                  </p>
+                )}
+              <p>Stripe session status: {diagnostics.stripeStatus || "unknown"}</p>
+              <p>Stripe payment status: {diagnostics.paymentStatus || "unknown"}</p>
+              {diagnostics.stripeRefreshStatus === "unavailable" && (
+                <p>Could not verify the current session status with Stripe.</p>
+              )}
+              <p>Webhook status: {diagnostics.webhookStatus}</p>
+              {diagnostics.lastEventType && (
+                <p>Last event: {diagnostics.lastEventType}</p>
+              )}
+              {diagnostics.events?.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {diagnostics.events.map((event) => (
+                    <li key={event.eventId}>
+                      {event.type}: {event.status} (delivery {event.deliveryCount})
+                      {event.failureCode ? ` - ${event.failureCode}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p>
+              This app has no checkout or webhook record for this session. It
+              may predate local Stripe diagnostics; support should check the
+              Stripe Dashboard and backend logs.
+            </p>
+          )}
+        </section>
+        <div className="mt-5 flex gap-3">
+          <button className="px-4 py-2 rounded bg-blue-600 text-white" onClick={() => navigate("/orders")}>
+            Check order history
+          </button>
+          <button className="px-4 py-2 rounded border" onClick={() => navigate("/support")}>
+            Contact support
+          </button>
+        </div>
+        <p className="text-xs text-gray-500 mt-4">Stripe session: {sessionId}</p>
+      </main>
+    );
+  }
 
   return (
     <main className="flex-grow flex flex-col items-center justify-center text-center px-4">

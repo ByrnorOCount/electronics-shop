@@ -26,6 +26,11 @@ const logger = {
   error: (...args) => {
     console.error(...args);
   },
+  warn: (...args) => {
+    if (isDevelopment) {
+      console.warn(...args);
+    }
+  },
 };
 
 export default logger;

@@ -329,7 +329,6 @@ export default function ChatbotWidget({ product }) {
           type="button"
         >
           <Icon name={isOpen ? "x" : "message-circle"} className="h-5 w-5" />
-          <span>{isOpen ? "Close" : "Ask ElectroShop"}</span>
         </button>
       )}
     </div>
