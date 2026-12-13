@@ -90,7 +90,7 @@ For Stripe test checkout, use the test Visa card `4242 4242 4242 4242`, any futu
 The product assistant requires [Ollama for Windows](https://ollama.com/download). Install and start Ollama, then download the default model:
 
 ```powershell
-ollama pull llama3.2
+ollama pull llama3.2:1b
 ```
 
 Start the Ollama server in a separate PowerShell window:
@@ -102,7 +102,7 @@ ollama serve
 You can optionally open an interactive chat with the model:
 
 ```powershell
-ollama run llama3.2
+ollama run llama3.2:1b
 ```
 
 Use these commands to check the installation and running server:
@@ -113,4 +113,4 @@ ollama list
 Invoke-RestMethod http://127.0.0.1:11434/api/tags
 ```
 
-The defaults are `OLLAMA_BASE_URL=http://127.0.0.1:11434` and `OLLAMA_MODEL=llama3.2` in `backend\.env.example`. If the assistant reports a connection error, check that Ollama is running and that the configured URL and model are available.
+The defaults are `OLLAMA_BASE_URL=http://127.0.0.1:11434` and the lighter `OLLAMA_MODEL=llama3.2:1b` in `backend\.env.example`. Optional chatbot settings include `CHATBOT_REQUEST_TIMEOUT_MS`, `CHATBOT_NUM_PREDICT`, `CHATBOT_MAX_HISTORY`, `CHATBOT_MAX_HISTORY_CONTENT_LENGTH`, `CHATBOT_MAX_MESSAGE_LENGTH`, `CHATBOT_MAX_CONCURRENT`, `CHATBOT_RATE_LIMIT_WINDOW_MS`, and `CHATBOT_RATE_LIMIT_MAX`. If the assistant reports a connection error, check that Ollama is running and that the configured URL and model are available.

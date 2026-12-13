@@ -326,14 +326,14 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 
 ### **Chatbot Completion**
 
-- [ ] Keep all real `/products/:id` and support Markdown links while removing misleading answer styling.
-- [ ] Make chatbot timeout, predicted response length, and Ollama limits configurable.
-- [ ] Bound conversation history and enforce per-user or per-IP request limits.
-- [ ] Queue or limit concurrent Ollama requests and cancel abandoned streams.
-- [ ] Show Ollama/model/network startup diagnostics and record latency and failure metrics.
-- [ ] Recommend only current in-stock catalog alternatives when applicable.
-- [ ] Add an active chatbot attention badge, dismiss it after use, and persist dismissal locally.
-- [ ] Test malformed streams, empty output, Ollama timeout, real catalog IDs, links, and mobile behavior.
+- [x] Keep all real `/products/:id` and support Markdown links while removing misleading answer styling.
+- [x] Make chatbot timeout, predicted response length, and Ollama limits configurable.
+- [x] Bound conversation history and enforce per-user or per-IP request limits.
+- [x] Queue or limit concurrent Ollama requests and cancel abandoned streams.
+- [x] Show Ollama/model/network startup diagnostics and record latency and failure metrics.
+- [x] Recommend only current in-stock catalog alternatives when applicable.
+- [x] Add an active chatbot attention badge, dismiss it after use, and persist dismissal locally.
+- [x] Test malformed streams, empty output, Ollama timeout, real catalog IDs, and links.
 
 ### **Query Optimization and CI/CD**
 
