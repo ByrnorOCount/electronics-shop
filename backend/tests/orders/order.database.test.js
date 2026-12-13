@@ -8,10 +8,21 @@ import {
   it,
 } from "vitest";
 import db from "../../src/config/db.js";
-import { createOrderInTransaction } from "../../src/modules/orders/order.service.js";
+import {
+  getStripeCheckoutDiagnostics,
+  recordStripeWebhookEvent,
+  trackStripeCheckoutSession,
+  updateStripeWebhookEvent,
+} from "../../src/modules/orders/order.model.js";
+import {
+  createOrderInTransaction,
+  processStripeCheckoutEvent,
+} from "../../src/modules/orders/order.service.js";
 
 describe("order transactions with PostgreSQL", () => {
   const createdUserIds = [];
+  const stripeSessionIds = [];
+  const stripeEventIds = [];
   let productId;
   let userId;
 
@@ -45,6 +56,18 @@ describe("order transactions with PostgreSQL", () => {
   });
 
   afterEach(async () => {
+    if (stripeEventIds.length > 0) {
+      await db("stripe_webhook_events")
+        .whereIn("event_id", stripeEventIds)
+        .del();
+      stripeEventIds.length = 0;
+    }
+    if (stripeSessionIds.length > 0) {
+      await db("stripe_checkout_sessions")
+        .whereIn("session_id", stripeSessionIds)
+        .del();
+      stripeSessionIds.length = 0;
+    }
     if (createdUserIds.length > 0) {
       await db("users").whereIn("id", createdUserIds).del();
       createdUserIds.length = 0;
@@ -116,6 +139,206 @@ describe("order transactions with PostgreSQL", () => {
     expect(orders).toHaveLength(0);
     expect(remainingStock.stock).toBe(1);
     expect(remainingCartItems).toHaveLength(1);
+  });
+
+  it("creates one Stripe order for duplicate event deliveries", async () => {
+    await db("cart_items").insert({
+      user_id: userId,
+      product_id: productId,
+      quantity: 1,
+    });
+
+    const session = {
+      id: `cs_test_duplicate_${Date.now()}`,
+      payment_intent: `pi_test_duplicate_${Date.now()}`,
+      metadata: {
+        userId: String(userId),
+        shippingAddress: "123 Stripe Street",
+        shippingZone: "nearby",
+        shippingFeeUSD: "1.25",
+        shippingProvider: "local",
+      },
+    };
+    const shippingAddressDetails = {
+      fullAddress: "123 Stripe Street",
+      recipientName: "Stripe Customer",
+      recipientPhone: "0900000000",
+      street: "123 Stripe Street",
+      provinceId: 1000001,
+      provinceName: "Test Province",
+      wardId: 1003580,
+      wardName: "Test Ward",
+    };
+    const shippingQuote = {
+      provider: "local",
+      shippingFeeUSD: 1.25,
+      shippingFeeVND: 30000,
+      parcel: {},
+    };
+
+    const first = await processStripeCheckoutEvent(
+      `evt_duplicate_${Date.now()}`,
+      session,
+      shippingAddressDetails,
+      shippingQuote
+    );
+    const duplicate = await processStripeCheckoutEvent(
+      `evt_duplicate_${Date.now()}`,
+      session,
+      shippingAddressDetails,
+      shippingQuote
+    );
+
+    const orders = await db("orders")
+      .where({ user_id: userId, payment_method: "stripe" })
+      .whereRaw("payment_details->>'sessionId' = ?", [session.id]);
+    const eventRows = await db("stripe_payment_events").where({
+      session_id: session.id,
+    });
+    const remainingCartItems = await db("cart_items").where({ user_id: userId });
+
+    expect(first.status).toBe("created");
+    expect(duplicate.status).toBe("duplicate");
+    expect(orders).toHaveLength(1);
+    expect(eventRows).toHaveLength(1);
+    expect(eventRows[0].status).toBe("succeeded");
+    expect(remainingCartItems).toHaveLength(0);
+  });
+
+  it("records Stripe event deliveries and exposes session-correlated diagnostics", async () => {
+    const sessionId = `cs_test_audit_${Date.now()}`;
+    const paymentIntentId = `pi_test_audit_${Date.now()}`;
+    const eventId = `evt_audit_${Date.now()}`;
+    const paymentIntentEventId = `evt_pi_audit_${Date.now()}`;
+    stripeSessionIds.push(sessionId);
+    stripeEventIds.push(eventId, paymentIntentEventId);
+    await trackStripeCheckoutSession({
+      id: sessionId,
+      metadata: { userId: String(userId) },
+      status: "open",
+      payment_status: "unpaid",
+      amount_total: 5300,
+      currency: "usd",
+    });
+
+    const checkoutEvent = {
+      id: eventId,
+      type: "checkout.session.completed",
+      created: Math.floor(Date.now() / 1000),
+      livemode: false,
+      data: {
+        object: {
+          object: "checkout.session",
+          id: sessionId,
+          metadata: { userId: String(userId) },
+          status: "complete",
+          payment_status: "paid",
+          payment_intent: paymentIntentId,
+          amount_total: 5300,
+          currency: "usd",
+        },
+      },
+    };
+    const paymentIntentEvent = {
+      id: paymentIntentEventId,
+      type: "payment_intent.succeeded",
+      created: Math.floor(Date.now() / 1000),
+      livemode: false,
+      data: {
+        object: {
+          object: "payment_intent",
+          id: paymentIntentId,
+          amount_received: 5300,
+          currency: "usd",
+        },
+      },
+    };
+
+    await recordStripeWebhookEvent(checkoutEvent);
+    await updateStripeWebhookEvent(eventId, {
+      status: "succeeded",
+      processed_at: new Date(),
+    });
+    await recordStripeWebhookEvent(checkoutEvent);
+    await updateStripeWebhookEvent(eventId, {
+      status: "succeeded",
+      processed_at: new Date(),
+    });
+    await recordStripeWebhookEvent(paymentIntentEvent);
+
+    const diagnostics = await getStripeCheckoutDiagnostics(sessionId, userId);
+    const checkoutAudit = diagnostics.events.find(
+      (event) => event.event_id === eventId
+    );
+
+    expect(diagnostics.tracked).toBe(true);
+    expect(diagnostics.session.payment_status).toBe("paid");
+    expect(diagnostics.session.payment_intent_id).toBe(paymentIntentId);
+    expect(checkoutAudit).toMatchObject({
+      event_type: "checkout.session.completed",
+      status: "succeeded",
+      delivery_count: 2,
+    });
+    expect(diagnostics.events.map((event) => event.event_type)).toContain(
+      "payment_intent.succeeded"
+    );
+  });
+
+  it("records a Stripe stock conflict, rolls back, and retries after stock is reconciled", async () => {
+    await db("products").where({ id: productId }).update({ stock: 1 });
+    await db("cart_items").insert({
+      user_id: userId,
+      product_id: productId,
+      quantity: 2,
+    });
+
+    const session = {
+      id: `cs_test_reconcile_${Date.now()}`,
+      payment_intent: `pi_test_reconcile_${Date.now()}`,
+      metadata: {
+        userId: String(userId),
+        shippingAddress: "123 Reconcile Street",
+        shippingZone: "local",
+        shippingFeeUSD: "1.00",
+        shippingProvider: "local",
+      },
+    };
+    const first = await processStripeCheckoutEvent(
+      `evt_reconcile_${Date.now()}`,
+      session,
+      null,
+      { provider: "local", shippingFeeUSD: 1, shippingFeeVND: 24000, parcel: {} }
+    );
+
+    const failedEvent = await db("stripe_payment_events")
+      .where({ session_id: session.id })
+      .first();
+    const ordersAfterFailure = await db("orders")
+      .whereRaw("payment_details->>'sessionId' = ?", [session.id]);
+    const cartAfterFailure = await db("cart_items").where({ user_id: userId });
+
+    expect(first.status).toBe("failed");
+    expect(first.failureCode).toBe("stock_conflict");
+    expect(failedEvent.status).toBe("failed");
+    expect(ordersAfterFailure).toHaveLength(0);
+    expect(cartAfterFailure).toHaveLength(1);
+
+    await db("products").where({ id: productId }).update({ stock: 2 });
+    const retry = await processStripeCheckoutEvent(
+      `evt_reconcile_${Date.now()}`,
+      session,
+      null,
+      { provider: "local", shippingFeeUSD: 1, shippingFeeVND: 24000, parcel: {} }
+    );
+    const ordersAfterRetry = await db("orders")
+      .whereRaw("payment_details->>'sessionId' = ?", [session.id]);
+    const remainingStock = await db("products")
+      .where({ id: productId })
+      .first("stock");
+
+    expect(retry.status).toBe("created");
+    expect(ordersAfterRetry).toHaveLength(1);
+    expect(remainingStock.stock).toBe(0);
   });
 
   it("prevents two simultaneous checkouts from overselling the same product", async () => {

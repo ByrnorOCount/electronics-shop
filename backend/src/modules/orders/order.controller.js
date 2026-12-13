@@ -136,112 +136,261 @@ export const getOrderBySessionId = async (req, res, next) => {
  * @access Public (verified by signature/hash)
  */
 export const handlePaymentWebhook = async (req, res) => {
-  logger.info("Stripe webhook endpoint was hit."); // <-- ADD THIS LINE
   const stripe = new Stripe(env.STRIPE_SECRET_KEY);
-  // --- Stripe Webhook Handling ---
   const stripeSignature = req.headers["stripe-signature"];
-  if (stripeSignature) {
-    // Log the raw body to ensure it's being received correctly before parsing.
-    logger.info("Received a request to the Stripe webhook endpoint.", {
-      stripeSignature,
-      bodyLength: req.body.length,
+  if (!stripeSignature) {
+    logger.warn("Stripe webhook rejected.", {
+      reason: "missing_signature",
+      path: req.originalUrl,
     });
-    const endpointSecret = env.STRIPE_WEBHOOK_SECRET;
-    let event;
-
-    try {
-      event = stripe.webhooks.constructEvent(
-        req.body, // Use req.body, as express.raw() populates it with the buffer
-        stripeSignature,
-        endpointSecret
-      );
-    } catch (err) {
-      logger.error(
-        "⚠️ Webhook signature verification failed. Check that the `STRIPE_WEBHOOK_SECRET` is correct and that the request body is raw.",
-        {
-          errorMessage: err.message,
-        }
-      );
-      return res.sendStatus(400);
-    }
-
-    logger.info(`Received Stripe webhook event: ${event.type}`);
-
-    // Handle the checkout.session.completed event
-    if (event.type === "checkout.session.completed") {
-      const session = event.data.object;
-      logger.info("Processing 'checkout.session.completed' event.", {
-        sessionId: session.id,
-        paymentIntent: session.payment_intent,
-      });
-      // Retrieve userId and shippingAddress from the metadata we set earlier.
-      const metadata = session.metadata;
-      const userId = metadata.userId;
-      const shippingAddress = metadata.shippingAddress;
-      const shippingAddressDetails = metadata.shippingRecipientName
-        ? {
-            recipientName: metadata.shippingRecipientName,
-            recipientPhone: metadata.shippingRecipientPhone,
-            street: metadata.shippingStreet,
-            provinceId: Number(metadata.shippingProvinceId),
-            provinceName: metadata.shippingProvinceName,
-            wardId: Number(metadata.shippingWardId),
-            wardName: metadata.shippingWardName,
-            fullAddress: metadata.shippingAddress,
-            isNewAddress: true,
-          }
-        : null;
-      const shippingFeeUSD = Number(metadata.shippingFeeUSD || 0);
-      const shippingQuote = {
-        provider: metadata.shippingProvider || "local",
-        shippingFeeUSD,
-        shippingFeeVND: Number(metadata.shippingFeeVND || 0),
-        serviceTypeId: Number(metadata.shippingServiceTypeId) || null,
-        serviceName: metadata.shippingServiceName || null,
-        parcel: {
-          weight: Number(metadata.shippingParcelWeight) || 0,
-          length: Number(metadata.shippingParcelLength) || 0,
-          width: Number(metadata.shippingParcelWidth) || 0,
-          height: Number(metadata.shippingParcelHeight) || 0,
-        },
-      };
-
-      try {
-        // Create the order and get the new order's ID
-        const newOrder = await orderService.createOrderInTransaction(
-          Number(userId),
-          shippingAddress,
-          "stripe",
-          {
-            transactionId: session.payment_intent,
-            sessionId: session.id, // Pass the session ID here
-          },
-          metadata.shippingZone || null,
-          shippingFeeUSD,
-          shippingAddressDetails,
-          shippingQuote
-        );
-
-        // After successful creation, trigger the confirmation email.
-        // This requires fetching the full order details.
-        await orderService.sendOrderConfirmationEmailForOrder(newOrder.id);
-
-        logger.info(
-          `✅ Order #${newOrder.id} created successfully for user ${userId} via Stripe.`
-        );
-      } catch (error) {
-        logger.error("Failed to create order from Stripe webhook.", {
-          errorMessage: error.message,
-          sessionId: session.id,
-          userId,
-        });
-        return res.status(500).json({ message: "Error processing order." });
-      }
-    }
-
-    res.status(200).json({ received: true });
-    return;
+    return res.sendStatus(400);
   }
 
-  res.status(400).json({ message: "Unrecognized webhook source." });
+  let event;
+  try {
+    event = stripe.webhooks.constructEvent(
+      req.body,
+      stripeSignature,
+      env.STRIPE_WEBHOOK_SECRET
+    );
+  } catch (error) {
+    logger.warn("Stripe webhook rejected.", {
+      reason: "invalid_signature",
+      path: req.originalUrl,
+      errorMessage: error.message,
+    });
+    return res.sendStatus(400);
+  }
+
+  let auditRecord;
+  try {
+    auditRecord = await orderService.recordStripeWebhookEvent(event);
+  } catch (error) {
+    logger.error("Stripe webhook could not be recorded; returning 500 for retry.", {
+      eventId: event.id,
+      eventType: event.type,
+      errorMessage: error.message,
+    });
+    return res.status(500).json({ message: "Unable to record Stripe webhook." });
+  }
+
+  const stripeObject = event.data?.object || {};
+  const sessionId =
+    stripeObject.object === "checkout.session" ? stripeObject.id : null;
+  const paymentIntentId =
+    typeof stripeObject.payment_intent === "string"
+      ? stripeObject.payment_intent
+      : stripeObject.object === "payment_intent"
+        ? stripeObject.id
+        : null;
+  const logContext = {
+    eventId: event.id,
+    eventType: event.type,
+    sessionId,
+    paymentIntentId,
+    livemode: Boolean(event.livemode),
+    amount:
+      stripeObject.amount_total ??
+      stripeObject.amount_received ??
+      stripeObject.amount ??
+      null,
+    currency: stripeObject.currency || null,
+    paymentStatus: stripeObject.payment_status || null,
+    sessionStatus: stripeObject.status || null,
+    deliveryCount: auditRecord.delivery_count,
+  };
+  logger.info("Stripe webhook received and recorded.", logContext);
+
+  if (event.type !== "checkout.session.completed") {
+    await orderService.updateStripeWebhookEvent(event.id, {
+      status: "ignored",
+      processed_at: new Date(),
+    });
+    logger.info("Stripe webhook acknowledged without order processing.", {
+      ...logContext,
+      outcome: "ignored_event_type",
+    });
+    return res.status(200).json({ received: true, ignored: true });
+  }
+
+  const session = event.data.object;
+  const metadata = session.metadata || {};
+  const userId = Number(metadata.userId);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    await orderService.updateStripeWebhookEvent(event.id, {
+      status: "failed",
+      failure_code: "invalid_user_metadata",
+      failure_message: "Checkout session is missing a valid user ID in metadata.",
+      processed_at: new Date(),
+    });
+    logger.error("Stripe checkout event cannot be associated with a user.", {
+      ...logContext,
+      outcome: "invalid_user_metadata",
+    });
+    return res.status(400).json({ message: "Invalid Stripe checkout session metadata." });
+  }
+
+  if (session.payment_status !== "paid") {
+    await orderService.updateStripeWebhookEvent(event.id, {
+      status: "ignored",
+      failure_code: "payment_not_paid",
+      processed_at: new Date(),
+    });
+    await orderService.updateStripeCheckoutSession(session.id, {
+      stripe_status: session.status,
+      payment_status: session.payment_status,
+      webhook_status: "payment_not_paid",
+      last_event_id: event.id,
+      last_event_type: event.type,
+      last_event_at: event.created
+        ? new Date(event.created * 1000)
+        : new Date(),
+    });
+    logger.warn("Stripe checkout completed event did not have paid status.", {
+      ...logContext,
+      outcome: "payment_not_paid",
+    });
+    return res.status(200).json({ received: true, ignored: true });
+  }
+
+  const shippingAddressDetails = metadata.shippingRecipientName
+    ? {
+        recipientName: metadata.shippingRecipientName,
+        recipientPhone: metadata.shippingRecipientPhone,
+        street: metadata.shippingStreet,
+        provinceId: Number(metadata.shippingProvinceId),
+        provinceName: metadata.shippingProvinceName,
+        wardId: Number(metadata.shippingWardId),
+        wardName: metadata.shippingWardName,
+        fullAddress: metadata.shippingAddress,
+        isNewAddress: true,
+      }
+    : null;
+  const shippingFeeUSD = Number(metadata.shippingFeeUSD || 0);
+  const shippingQuote = {
+    provider: metadata.shippingProvider || "local",
+    shippingFeeUSD,
+    shippingFeeVND: Number(metadata.shippingFeeVND || 0),
+    serviceTypeId: Number(metadata.shippingServiceTypeId) || null,
+    serviceName: metadata.shippingServiceName || null,
+    parcel: {
+      weight: Number(metadata.shippingParcelWeight) || 0,
+      length: Number(metadata.shippingParcelLength) || 0,
+      width: Number(metadata.shippingParcelWidth) || 0,
+      height: Number(metadata.shippingParcelHeight) || 0,
+    },
+  };
+
+  try {
+    const result = await orderService.processStripeCheckoutEvent(
+      event.id,
+      session,
+      shippingAddressDetails,
+      shippingQuote
+    );
+
+    if (result.status === "failed") {
+      await orderService.updateStripeWebhookEvent(event.id, {
+        status: "reconciliation_required",
+        failure_code: result.failureCode,
+        failure_message: result.failureMessage,
+        processed_at: new Date(),
+      });
+      await orderService.updateStripeCheckoutSession(session.id, {
+        webhook_status: "reconciliation_required",
+        failure_code: result.failureCode,
+      });
+      logger.error("Paid Stripe session could not create an order.", {
+        ...logContext,
+        userId,
+        failureCode: result.failureCode,
+        unavailableItems: result.unavailableItems,
+      });
+      return res.status(500).json({
+        message: "Stripe payment received but order creation requires reconciliation.",
+        reconciliationRequired: true,
+      });
+    }
+
+    if (result.status === "created") {
+      await orderService.updateStripeWebhookEvent(event.id, {
+        status: "succeeded",
+        order_id: result.orderId,
+        processed_at: new Date(),
+      });
+      await orderService.updateStripeCheckoutSession(session.id, {
+        stripe_status: session.status,
+        payment_status: session.payment_status,
+        webhook_status: "order_created",
+        order_id: result.orderId,
+        failure_code: null,
+      });
+      try {
+        await orderService.sendOrderConfirmationEmailForOrder(result.orderId);
+        await orderService.markStripeConfirmationSent(event.id);
+        await orderService.updateStripeWebhookEvent(event.id, {
+          confirmation_status: "sent",
+        });
+      } catch (error) {
+        await orderService.updateStripeWebhookEvent(event.id, {
+          confirmation_status: "failed",
+        });
+        logger.error("Stripe order created but confirmation email failed.", {
+          ...logContext,
+          orderId: result.orderId,
+          errorMessage: error.message,
+        });
+      }
+      logger.info(`Order #${result.orderId} created successfully via Stripe.`, {
+        ...logContext,
+        userId,
+        orderId: result.orderId,
+      });
+    } else {
+      await orderService.updateStripeWebhookEvent(event.id, {
+        status: "duplicate",
+        order_id: result.orderId,
+        processed_at: new Date(),
+      });
+      await orderService.updateStripeCheckoutSession(session.id, {
+        stripe_status: session.status,
+        payment_status: session.payment_status,
+        webhook_status: "order_created",
+        order_id: result.orderId,
+        failure_code: null,
+      });
+      logger.info("Ignored duplicate Stripe checkout event.", {
+        ...logContext,
+        orderId: result.orderId,
+        outcome: "duplicate",
+      });
+    }
+
+    return res.status(200).json({ received: true, duplicate: result.status === "duplicate" });
+  } catch (error) {
+    logger.error("Unexpected Stripe webhook processing failure.", {
+      ...logContext,
+      userId,
+      outcome: "processing_error",
+      errorMessage: error.message,
+    });
+    try {
+      await orderService.updateStripeWebhookEvent(event.id, {
+        status: "failed",
+        failure_code: "webhook_processing_error",
+        failure_message: error.message,
+        processed_at: new Date(),
+      });
+      await orderService.updateStripeCheckoutSession(session.id, {
+        webhook_status: "failed",
+        failure_code: "webhook_processing_error",
+      });
+    } catch (auditError) {
+      logger.error("Could not persist Stripe webhook failure status.", {
+        ...logContext,
+        errorMessage: auditError.message,
+      });
+    }
+    return res.status(500).json({ message: "Error processing Stripe webhook." });
+  }
 };
