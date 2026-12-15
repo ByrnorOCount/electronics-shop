@@ -4,6 +4,9 @@ import * as authModel from "./auth.model.js";
 import ApiError from "../../core/utils/ApiError.js";
 import generateToken from "../../core/utils/generateToken.js";
 import { addLoyaltyInfo } from "../loyalty/loyalty.service.js";
+import jwt from "jsonwebtoken";
+import env from "../../config/env.js";
+import crypto from "crypto";
 
 /**
  * Generates a token and returns the user object without the password hash.
@@ -78,4 +81,41 @@ const handleSocialLogin = async (user) => {
   return generateAuthTokens(user);
 };
 
-export { register, login, handleSocialLogin };
+const getSocialAccounts = (userId) =>
+  authModel.findSocialAccountsByUserId(userId);
+
+const unlinkSocialAccount = async (userId, provider) => {
+  if (!["google", "facebook"].includes(provider)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Unsupported social provider.");
+  }
+  try {
+    return await authModel.unlinkSocialAccount(userId, provider);
+  } catch (error) {
+    if (error.code === "LAST_AUTH_METHOD") {
+      throw new ApiError(httpStatus.CONFLICT, error.message);
+    }
+    throw error;
+  }
+};
+
+const createSocialLinkState = async (userId, provider) => {
+  if (!["google", "facebook"].includes(provider)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Unsupported social provider.");
+  }
+  const nonce = crypto.randomBytes(32).toString("hex");
+  await authModel.createOAuthLinkState(userId, provider, nonce);
+  return jwt.sign(
+    { purpose: "social-account-link", userId, provider, nonce },
+    env.JWT_SECRET,
+    { expiresIn: "10m" }
+  );
+};
+
+export {
+  register,
+  login,
+  handleSocialLogin,
+  getSocialAccounts,
+  unlinkSocialAccount,
+  createSocialLinkState,
+};

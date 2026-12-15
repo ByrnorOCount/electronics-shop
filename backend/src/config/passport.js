@@ -4,6 +4,18 @@ import { Strategy as FacebookStrategy } from "passport-facebook";
 import db from "./db.js";
 import env from "./env.js";
 import logger from "./logger.js";
+import jwt from "jsonwebtoken";
+import * as authModel from "../modules/auth/auth.model.js";
+
+const providerEmailVerified = (provider, profile) => {
+  if (provider === "google") {
+    return profile._json?.email_verified === true;
+  }
+  if (provider === "facebook") {
+    return profile._json?.verified === true;
+  }
+  return false;
+};
 
 /**
  * A generic function to find or create a user from a social provider.
@@ -11,7 +23,7 @@ import logger from "./logger.js";
  * @param {object} profile - The profile object from Passport.
  * @param {function} done - The Passport done callback.
  */
-const findOrCreateUser = async (provider, profile, done) => {
+const findOrCreateUserImpl = async (provider, profile, done) => {
   logger.debug(`[Passport] Received profile from ${provider}`, {
     provider: provider,
     id: profile.id,
@@ -40,37 +52,56 @@ const findOrCreateUser = async (provider, profile, done) => {
   }
 
   try {
-    // 1. Find a user by their provider ID.
-    let user = await db("users")
+    const existingIdentity = await authModel.findBySocialAccount(
+      provider,
+      providerId
+    );
+    if (existingIdentity) {
+      logger.info("[Passport] Found existing user by provider identity.", {
+        userId: existingIdentity.id,
+        provider,
+      });
+      return done(null, existingIdentity);
+    }
+
+    // Provider identities are only used for login after the provider returns
+    // a verified email. Existing local accounts require explicit linking.
+    if (!providerEmailVerified(provider, profile)) {
+      return done(
+        new Error("The social provider did not verify this email address."),
+        null
+      );
+    }
+
+    const legacyUser = await db("users")
       .where({ provider, provider_id: providerId })
       .first();
+    let user = legacyUser;
     if (user) {
-      logger.info(`[Passport] Found existing user by provider ID.`, {
+      await db("social_accounts")
+        .insert({
+          user_id: user.id,
+          provider,
+          provider_id: providerId,
+        })
+        .onConflict(["provider", "provider_id"])
+        .ignore();
+      logger.info("[Passport] Migrated existing user identity.", {
         userId: user.id,
         provider,
       });
       return done(null, user);
     }
 
-    // 2. If not found, check if an account with this email already exists,
-    // but ONLY if the email is real (not a placeholder).
+    // Do not silently link a provider to an existing email account.
     if (!isPlaceholderEmail) {
       let existingUser = await db("users").where({ email }).first();
       if (existingUser) {
-        // If an account exists, link it to the new provider.
-        const [linkedUser] = await db("users")
-          .where({ id: existingUser.id })
-          .update({
-            provider: provider,
-            provider_id: providerId,
-            is_verified: true, // Social logins are considered verified.
-          })
-          .returning("*");
-        logger.info(`[Passport] Linked existing user to new provider.`, {
-          userId: linkedUser.id,
-          provider,
-        });
-        return done(null, linkedUser);
+        const error = new Error(
+          "An account already uses this email. Log in and link the provider from Login & Security."
+        );
+        error.code = "ACCOUNT_LINK_REQUIRED";
+        return done(error, null);
       }
     }
 
@@ -91,6 +122,12 @@ const findOrCreateUser = async (provider, profile, done) => {
         is_verified: true,
       })
       .returning("*");
+
+    await db("social_accounts").insert({
+      user_id: newUser.id,
+      provider,
+      provider_id: providerId,
+    });
 
     logger.info(`[Passport] Created new user from social login.`, {
       userId: newUser.id,
@@ -139,6 +176,94 @@ export const useFacebookStrategy = () => {
       },
       (accessToken, refreshToken, profile, done) => {
         findOrCreateUser("facebook", profile, done);
+      }
+    )
+  );
+};
+
+const linkSocialUser = async (req, provider, profile, done) => {
+  try {
+    if (!providerEmailVerified(provider, profile)) {
+      return done(
+        new Error("The social provider did not verify this email address."),
+        null
+      );
+    }
+
+    const state = req.query?.state;
+    if (!state) return done(new Error("Missing social link state."), null);
+
+    let payload;
+    try {
+      payload = jwt.verify(state, env.JWT_SECRET);
+    } catch {
+      return done(new Error("Social link state is invalid or expired."), null);
+    }
+    if (
+      payload.purpose !== "social-account-link" ||
+      payload.provider !== provider ||
+      !payload.userId ||
+      !payload.nonce
+    ) {
+      return done(new Error("Social link state is invalid."), null);
+    }
+
+    const consumed = await authModel.consumeOAuthLinkState(
+      payload.userId,
+      provider,
+      payload.nonce
+    );
+    if (!consumed) {
+      return done(
+        new Error("Social link state is invalid, expired, or already used."),
+        null
+      );
+    }
+
+    await authModel.linkSocialAccount(
+      payload.userId,
+      provider,
+      profile.id
+    );
+    const user = await db("users").where({ id: payload.userId }).first();
+    return done(null, user);
+  } catch (error) {
+    return done(error, null);
+  }
+};
+
+export const useGoogleLinkStrategy = () => {
+  passport.use(
+    "google-link",
+    new GoogleStrategy(
+      {
+        clientID: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        callbackURL: `${env.BACKEND_URL}/api/auth/google/link/callback`,
+        proxy: true,
+        passReqToCallback: true,
+      },
+      (req, accessToken, refreshToken, profile, done) => {
+        linkSocialUser(req, "google", profile, done);
+      }
+    )
+  );
+};
+
+export const useFacebookLinkStrategy = () => {
+  passport.use(
+    "facebook-link",
+    new FacebookStrategy(
+      {
+        clientID: env.FACEBOOK_APP_ID,
+        clientSecret: env.FACEBOOK_APP_SECRET,
+        callbackURL: `${env.BACKEND_URL}/api/auth/facebook/link/callback`,
+        proxy: true,
+        profileFields: ["id", "emails", "name"],
+        passReqToCallback: true,
+      },
+      (req, accessToken, refreshToken, profile, done) => {
+        linkSocialUser(req, "facebook", profile, done);
       }
     )
   );

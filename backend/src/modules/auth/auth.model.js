@@ -1,4 +1,5 @@
 import db from "../../config/db.js";
+import crypto from "crypto";
 
 /**
  * Finds a user by their email address.
@@ -41,4 +42,112 @@ export const update = async (userId, updateData) => {
     .update(updateData)
     .returning("*");
   return updatedUser;
+};
+
+export const findBySocialAccount = (provider, providerId) => {
+  return db("social_accounts")
+    .join("users", "social_accounts.user_id", "users.id")
+    .where({
+      "social_accounts.provider": provider,
+      "social_accounts.provider_id": providerId,
+    })
+    .select("users.*")
+    .first();
+};
+
+export const findSocialAccountsByUserId = (userId) => {
+  return db("social_accounts")
+    .where({ user_id: userId })
+    .select("provider", "provider_id", "created_at")
+    .orderBy("provider", "asc");
+};
+
+export const linkSocialAccount = async (userId, provider, providerId) => {
+  return db.transaction(async (trx) => {
+    const existingIdentity = await trx("social_accounts")
+      .where({ provider, provider_id: providerId })
+      .first();
+    if (existingIdentity && existingIdentity.user_id !== userId) {
+      const error = new Error("This social account is already linked to another user.");
+      error.code = "SOCIAL_IDENTITY_ALREADY_LINKED";
+      throw error;
+    }
+
+    const existingProvider = await trx("social_accounts")
+      .where({ user_id: userId, provider })
+      .first();
+    if (existingProvider) {
+      if (existingProvider.provider_id === providerId) return existingProvider;
+      const error = new Error(`This account is already linked to ${provider}.`);
+      error.code = "SOCIAL_PROVIDER_ALREADY_LINKED";
+      throw error;
+    }
+
+    const [linked] = await trx("social_accounts")
+      .insert({ user_id: userId, provider, provider_id: providerId })
+      .returning("*");
+
+    const legacy = await trx("users").where({ id: userId }).first();
+    if (!legacy.provider || legacy.provider === "local") {
+      await trx("users")
+        .where({ id: userId })
+        .update({ provider, provider_id: providerId, is_verified: true });
+    }
+    return linked;
+  });
+};
+
+export const unlinkSocialAccount = async (userId, provider) => {
+  return db.transaction(async (trx) => {
+    const user = await trx("users").where({ id: userId }).first();
+    const accounts = await trx("social_accounts").where({ user_id: userId });
+    const socialAccount = accounts.find((account) => account.provider === provider);
+    if (!socialAccount) return false;
+
+    if (!user.password_hash && accounts.length <= 1) {
+      const error = new Error("Add a password before unlinking your final sign-in method.");
+      error.code = "LAST_AUTH_METHOD";
+      throw error;
+    }
+
+    await trx("social_accounts").where({ user_id: userId, provider }).del();
+
+    if (user.provider === provider) {
+      await trx("users")
+        .where({ id: userId })
+        .update({
+          provider: "local",
+          provider_id: null,
+        });
+    }
+    return true;
+  });
+};
+
+export const createOAuthLinkState = async (userId, provider, nonce) => {
+  const nonceHash = crypto.createHash("sha256").update(nonce).digest("hex");
+  await db("oauth_link_states").insert({
+    user_id: userId,
+    provider,
+    nonce_hash: nonceHash,
+    expires_at: db.raw("NOW() + INTERVAL '10 minutes'"),
+  });
+};
+
+export const consumeOAuthLinkState = async (userId, provider, nonce) => {
+  const nonceHash = crypto.createHash("sha256").update(nonce).digest("hex");
+  return db.transaction(async (trx) => {
+    const state = await trx("oauth_link_states")
+      .where({
+        user_id: userId,
+        provider,
+        nonce_hash: nonceHash,
+      })
+      .where("expires_at", ">", trx.raw("NOW()"))
+      .first()
+      .forUpdate();
+    if (!state) return false;
+    await trx("oauth_link_states").where({ id: state.id }).del();
+    return true;
+  });
 };
