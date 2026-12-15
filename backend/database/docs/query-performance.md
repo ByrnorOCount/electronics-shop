@@ -4,6 +4,11 @@ Run these queries against a representative development or test database after mi
 The test database check asserts that each migration index exists; PostgreSQL may still choose
 a sequential scan on a tiny table, so use seeded or production-like row counts for timings.
 
+> **Development database note:** This check is not yet useful for measuring real index
+> performance because the development database is intentionally tiny. PostgreSQL can read
+> these tables in one sequential pass faster than loading an index and then fetching table
+> rows. Re-run these plans only for a benchmark after seeding substantial representative data.
+
 ```sql
 EXPLAIN ANALYZE
 SELECT *
