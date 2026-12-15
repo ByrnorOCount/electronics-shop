@@ -195,6 +195,22 @@ const SupportPage = () => {
                             {formatStatus(ticket.status)}
                           </span>
                         </div>
+                        <div className="mt-3 flex items-center gap-2">
+                          {ticket.staff_replied ? (
+                            <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
+                              Staff replied
+                            </span>
+                          ) : (
+                            <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
+                              Awaiting staff response
+                            </span>
+                          )}
+                          {ticket.staff_reply_at && (
+                            <span className="text-xs text-gray-500">
+                              Last reply {new Date(ticket.staff_reply_at).toLocaleString()}
+                            </span>
+                          )}
+                        </div>
                         <p className="mt-2 text-gray-700 truncate">
                           {ticket.message}
                         </p>

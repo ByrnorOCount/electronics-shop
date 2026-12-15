@@ -129,6 +129,21 @@ const TicketDetailPage = () => {
           </span>
         </div>
 
+        <div className="mb-4">
+          {replies.some(
+            (reply) =>
+              reply.author_role === "staff" || reply.author_role === "admin"
+          ) ? (
+            <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
+              Staff replied
+            </span>
+          ) : (
+            <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
+              Awaiting staff response
+            </span>
+          )}
+        </div>
+
         {/* Status update UI for Staff */}
         {isStaff && (
           <div className="flex items-center justify-end gap-2 mb-4 p-3 bg-gray-50 rounded-md border">

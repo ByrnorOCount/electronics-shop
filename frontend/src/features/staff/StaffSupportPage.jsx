@@ -80,6 +80,17 @@ const StaffSupportPage = () => {
                       {formatStatus(ticket.status)}
                     </span>
                   </div>
+                  <div className="mt-3">
+                    {ticket.staff_replied ? (
+                      <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
+                        Staff responded
+                      </span>
+                    ) : (
+                      <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
+                        Needs staff response
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-2 text-gray-700 truncate">
                     {ticket.message}
                   </p>
