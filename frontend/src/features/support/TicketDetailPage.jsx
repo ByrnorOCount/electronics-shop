@@ -60,9 +60,18 @@ const TicketDetailPage = () => {
     }
     try {
       const newReply = await submitReply(ticketId, { message: newMessage });
-      setReplies([...replies, newReply]);
+      const replyWithRole = {
+        ...newReply,
+        author_role: isStaff ? "staff" : "customer",
+      };
+      setReplies([...replies, replyWithRole]);
       setNewMessage("");
       toast.success("Reply sent successfully!");
+      if (isStaff) {
+        setTicket((current) =>
+          current ? { ...current, status: "in_progress" } : current
+        );
+      }
       // If ticket was closed, user reply should re-open it.
       if (ticket.status === "closed") {
         fetchTicketDetails(ticketId); // Re-fetch to get updated status from backend
