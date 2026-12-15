@@ -388,10 +388,10 @@ This section lists tasks for future development cycles, based on the expanded re
 
 ### **Account Security**
 
-- [ ] **Two-Factor Authentication:**
-  - [ ] Let users enable and configure 2FA for their accounts.
-  - [ ] Require a second verification step during login for users with 2FA enabled.
-  - [ ] Provide a secure recovery process for users who lose access to their second factor.
+- [x] **Two-Factor Authentication:**
+  - [x] Let users enable and configure 2FA for their accounts.
+  - [x] Require a second verification step during login for users with 2FA enabled.
+  - [x] Provide a secure recovery process for users who lose access to their second factor.
 
 ### **Promotions & Loyalty**
 
