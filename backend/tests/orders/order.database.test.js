@@ -15,6 +15,7 @@ import {
   trackStripeCheckoutSession,
   updateStripeWebhookEvent,
 } from "../../src/modules/orders/order.model.js";
+import { updateOrderStatus } from "../../src/modules/staff/staff.model.js";
 import {
   createOrderInTransaction,
   processStripeCheckoutEvent,
@@ -117,6 +118,41 @@ describe("order transactions with PostgreSQL", () => {
     expect(remainingStock.stock).toBe(2);
     expect(remainingCartItems).toHaveLength(0);
     expect(notification.message).toContain(`order #${order.id}`);
+    const statusHistory = await db("order_status_history")
+      .where({ order_id: order.id })
+      .orderBy("id", "asc");
+    expect(statusHistory).toHaveLength(1);
+    expect(statusHistory[0].status).toBe("Pending");
+  });
+
+  it("records each staff order status change for the customer timeline", async () => {
+    await db("cart_items").insert({
+      user_id: userId,
+      product_id: productId,
+      quantity: 1,
+    });
+    const order = await createOrderInTransaction(
+      userId,
+      "123 Timeline Street",
+      "cod"
+    );
+
+    await updateOrderStatus(order.id, "Processing");
+    await updateOrderStatus(order.id, "Shipped");
+    await updateOrderStatus(order.id, "Shipped");
+    await updateOrderStatus(order.id, "Delivered");
+
+    const statusHistory = await db("order_status_history")
+      .where({ order_id: order.id })
+      .orderBy("created_at", "asc")
+      .orderBy("id", "asc");
+
+    expect(statusHistory.map((entry) => entry.status)).toEqual([
+      "Pending",
+      "Processing",
+      "Shipped",
+      "Delivered",
+    ]);
   });
 
   it("rolls back when cart quantity exceeds stock and keeps the cart intact", async () => {
