@@ -1,9 +1,9 @@
 .
-|-- CHECKLIST.md
 |-- backend
 |   |-- Dockerfile
 |   |-- database
 |   |   |-- docs
+|   |   |   |-- query-performance.md
 |   |   |   `-- schema.sql
 |   |   |-- knexfile.js
 |   |   |-- migrations
@@ -19,7 +19,16 @@
 |   |   |   |-- 20251107111559_add_link_to_notifications.js
 |   |   |   |-- 20251111203527_add_provider_info_to_users.js
 |   |   |   |-- 20251114121700_add_password_changed_at_to_users.js
-|   |   |   `-- 20251130102833_create_newsletter_subscriptions_table.js
+|   |   |   |-- 20251130102833_create_newsletter_subscriptions_table.js
+|   |   |   |-- 20261028215500_add_shipping_details_to_orders.js
+|   |   |   |-- 20261103120000_add_specifications_to_products.js
+|   |   |   |-- 20261211111837_harden_stock_and_cart_constraints.js
+|   |   |   |-- 20261212213000_add_structured_shipping_to_orders.js
+|   |   |   |-- 20261212221600_add_stripe_payment_events.js
+|   |   |   |-- 20261212224000_add_stripe_webhook_audit.js
+|   |   |   |-- 20261213130500_add_stripe_session_check_timestamp.js
+|   |   |   |-- 20261213171500_add_saved_checkout_information.js
+|   |   |   `-- 20261215090000_add_query_optimization_indexes.js
 |   |   `-- seeders
 |   |       |-- 00_cleanup.js
 |   |       |-- 01_initial_categories.js
@@ -28,7 +37,8 @@
 |   |       |-- 04_initial_cart_and_wishlist.js
 |   |       |-- 05_initial_orders.js
 |   |       |-- 06_initial_support_tickets.js
-|   |       `-- 07_initial_notifications.js
+|   |       |-- 07_initial_notifications.js
+|   |       `-- 08_demo_inventory_levels.js
 |   |-- docker-entrypoint.sh
 |   |-- logs
 |   |   |-- all.log
@@ -43,122 +53,191 @@
 |   |       |-- admin.yaml
 |   |       |-- auth.yaml
 |   |       |-- cart.yaml
+|   |       |-- chatbot.yaml
 |   |       |-- notifications.yaml
 |   |       |-- orders.yaml
 |   |       |-- products.yaml
+|   |       |-- shipping.yaml
 |   |       |-- staff.yaml
 |   |       |-- support.yaml
 |   |       |-- users.yaml
 |   |       `-- wishlist.yaml
 |   |-- package.json
-|   `-- src
-|       |-- app.js
-|       |-- config
-|       |   |-- db.js
-|       |   |-- env.js
-|       |   |-- logger.js
-|       |   `-- passport.js
-|       |-- core
-|       |   |-- integrations
-|       |   |   |-- email.service.js
-|       |   |   |-- payment.service.js
-|       |   |   `-- shipping.service.js
-|       |   |-- middlewares
-|       |   |   |-- auth.middleware.js
-|       |   |   |-- csrf.middleware.js
-|       |   |   |-- error.middleware.js
-|       |   |   `-- validation.middleware.js
-|       |   `-- utils
-|       |       |-- ApiError.js
-|       |       |-- ApiResponse.js
-|       |       |-- currency.js
-|       |       `-- generateToken.js
-|       |-- modules
-|       |   |-- _template
-|       |   |   |-- template.controller.js
-|       |   |   |-- template.model.js
-|       |   |   |-- template.routes.js
-|       |   |   |-- template.service.js
-|       |   |   `-- template.validation.js
-|       |   |-- admin
-|       |   |   |-- admin.controller.js
-|       |   |   |-- admin.model.js
-|       |   |   |-- admin.routes.js
-|       |   |   |-- admin.service.js
-|       |   |   `-- admin.validation.js
-|       |   |-- auth
-|       |   |   |-- auth.controller.js
-|       |   |   |-- auth.model.js
-|       |   |   |-- auth.routes.js
-|       |   |   |-- auth.service.js
-|       |   |   `-- auth.validation.js
-|       |   |-- cart
-|       |   |   |-- cart.controller.js
-|       |   |   |-- cart.model.js
-|       |   |   |-- cart.routes.js
-|       |   |   |-- cart.service.js
-|       |   |   `-- cart.validation.js
-|       |   |-- newsletter
-|       |   |   |-- newsletter.controller.js
-|       |   |   |-- newsletter.model.js
-|       |   |   |-- newsletter.routes.js
-|       |   |   |-- newsletter.service.js
-|       |   |   `-- newsletter.validation.js
-|       |   |-- notifications
-|       |   |   |-- notification.controller.js
-|       |   |   |-- notification.model.js
-|       |   |   |-- notification.routes.js
-|       |   |   |-- notification.service.js
-|       |   |   `-- notification.validation.js
-|       |   |-- orders
-|       |   |   |-- order.controller.js
-|       |   |   |-- order.model.js
-|       |   |   |-- order.routes.js
-|       |   |   |-- order.service.js
-|       |   |   `-- order.validation.js
-|       |   |-- products
-|       |   |   |-- product.controller.js
-|       |   |   |-- product.model.js
-|       |   |   |-- product.routes.js
-|       |   |   |-- product.service.js
-|       |   |   `-- product.validation.js
-|       |   |-- shipping
-|       |   |   |-- shipping.controller.js
-|       |   |   |-- shipping.routes.js
-|       |   |   |-- shipping.service.js
-|       |   |   `-- shipping.validation.js
-|       |   |-- staff
-|       |   |   |-- staff.controller.js
-|       |   |   |-- staff.model.js
-|       |   |   |-- staff.routes.js
-|       |   |   |-- staff.service.js
-|       |   |   `-- staff.validation.js
-|       |   |-- support
-|       |   |   |-- support.controller.js
-|       |   |   |-- support.model.js
-|       |   |   |-- support.routes.js
-|       |   |   |-- support.service.js
-|       |   |   `-- support.validation.js
-|       |   |-- users
-|       |   |   |-- user.controller.js
-|       |   |   |-- user.model.js
-|       |   |   |-- user.routes.js
-|       |   |   |-- user.service.js
-|       |   |   `-- user.validation.js
-|       |   `-- wishlist
-|       |       |-- wishlist.controller.js
-|       |       |-- wishlist.model.js
-|       |       |-- wishlist.routes.js
-|       |       |-- wishlist.service.js
-|       |       `-- wishlist.validation.js
-|       |-- routes.js
-|       `-- server.js
+|   |-- src
+|   |   |-- app.js
+|   |   |-- config
+|   |   |   |-- db.js
+|   |   |   |-- env.js
+|   |   |   |-- logger.js
+|   |   |   `-- passport.js
+|   |   |-- core
+|   |   |   |-- integrations
+|   |   |   |   |-- email.service.js
+|   |   |   |   `-- payment.service.js
+|   |   |   |-- middlewares
+|   |   |   |   |-- auth.middleware.js
+|   |   |   |   |-- csrf.middleware.js
+|   |   |   |   |-- error.middleware.js
+|   |   |   |   `-- validation.middleware.js
+|   |   |   `-- utils
+|   |   |       |-- ApiError.js
+|   |   |       |-- ApiResponse.js
+|   |   |       |-- currency.js
+|   |   |       `-- generateToken.js
+|   |   |-- modules
+|   |   |   |-- _template
+|   |   |   |   |-- template.controller.js
+|   |   |   |   |-- template.model.js
+|   |   |   |   |-- template.routes.js
+|   |   |   |   |-- template.service.js
+|   |   |   |   `-- template.validation.js
+|   |   |   |-- admin
+|   |   |   |   |-- admin.controller.js
+|   |   |   |   |-- admin.model.js
+|   |   |   |   |-- admin.routes.js
+|   |   |   |   |-- admin.service.js
+|   |   |   |   `-- admin.validation.js
+|   |   |   |-- auth
+|   |   |   |   |-- auth.controller.js
+|   |   |   |   |-- auth.model.js
+|   |   |   |   |-- auth.routes.js
+|   |   |   |   |-- auth.service.js
+|   |   |   |   `-- auth.validation.js
+|   |   |   |-- cart
+|   |   |   |   |-- cart.controller.js
+|   |   |   |   |-- cart.model.js
+|   |   |   |   |-- cart.routes.js
+|   |   |   |   |-- cart.service.js
+|   |   |   |   `-- cart.validation.js
+|   |   |   |-- chatbot
+|   |   |   |   |-- chatbot.controller.js
+|   |   |   |   |-- chatbot.routes.js
+|   |   |   |   |-- chatbot.service.js
+|   |   |   |   |-- chatbot.validation.js
+|   |   |   |   `-- webResearch.service.js
+|   |   |   |-- loyalty
+|   |   |   |   |-- loyalty.model.js
+|   |   |   |   `-- loyalty.service.js
+|   |   |   |-- newsletter
+|   |   |   |   |-- newsletter.controller.js
+|   |   |   |   |-- newsletter.model.js
+|   |   |   |   |-- newsletter.routes.js
+|   |   |   |   |-- newsletter.service.js
+|   |   |   |   `-- newsletter.validation.js
+|   |   |   |-- notifications
+|   |   |   |   |-- notification.controller.js
+|   |   |   |   |-- notification.model.js
+|   |   |   |   |-- notification.routes.js
+|   |   |   |   |-- notification.service.js
+|   |   |   |   `-- notification.validation.js
+|   |   |   |-- orders
+|   |   |   |   |-- order.controller.js
+|   |   |   |   |-- order.model.js
+|   |   |   |   |-- order.routes.js
+|   |   |   |   |-- order.service.js
+|   |   |   |   `-- order.validation.js
+|   |   |   |-- products
+|   |   |   |   |-- product.controller.js
+|   |   |   |   |-- product.model.js
+|   |   |   |   |-- product.routes.js
+|   |   |   |   |-- product.service.js
+|   |   |   |   `-- product.validation.js
+|   |   |   |-- shipping
+|   |   |   |   |-- ghn.client.js
+|   |   |   |   |-- ghn.provider.js
+|   |   |   |   |-- local-shipping.provider.js
+|   |   |   |   |-- shipping.controller.js
+|   |   |   |   |-- shipping.routes.js
+|   |   |   |   |-- shipping.service.js
+|   |   |   |   `-- shipping.validation.js
+|   |   |   |-- staff
+|   |   |   |   |-- staff.controller.js
+|   |   |   |   |-- staff.model.js
+|   |   |   |   |-- staff.routes.js
+|   |   |   |   |-- staff.service.js
+|   |   |   |   `-- staff.validation.js
+|   |   |   |-- support
+|   |   |   |   |-- support.controller.js
+|   |   |   |   |-- support.model.js
+|   |   |   |   |-- support.routes.js
+|   |   |   |   |-- support.service.js
+|   |   |   |   `-- support.validation.js
+|   |   |   |-- users
+|   |   |   |   |-- user.controller.js
+|   |   |   |   |-- user.model.js
+|   |   |   |   |-- user.routes.js
+|   |   |   |   |-- user.service.js
+|   |   |   |   `-- user.validation.js
+|   |   |   `-- wishlist
+|   |   |       |-- wishlist.controller.js
+|   |   |       |-- wishlist.model.js
+|   |   |       |-- wishlist.routes.js
+|   |   |       |-- wishlist.service.js
+|   |   |       `-- wishlist.validation.js
+|   |   |-- routes.js
+|   |   `-- server.js
+|   |-- tests
+|   |   |-- admin
+|   |   |   |-- admin.analytics.database.test.js
+|   |   |   |-- admin.logs.test.js
+|   |   |   `-- admin.service.test.js
+|   |   |-- auth
+|   |   |   |-- auth.service.test.js
+|   |   |   `-- authorization.middleware.test.js
+|   |   |-- cart
+|   |   |   `-- cart.service.test.js
+|   |   |-- chatbot
+|   |   |   |-- chatbot.routes.test.js
+|   |   |   |-- chatbot.service.test.js
+|   |   |   `-- webResearch.service.test.js
+|   |   |-- database
+|   |   |   `-- query-indexes.database.test.js
+|   |   |-- loyalty
+|   |   |   |-- loyalty.database.test.js
+|   |   |   `-- loyalty.service.test.js
+|   |   |-- orders
+|   |   |   |-- order.database.test.js
+|   |   |   |-- order.service.test.js
+|   |   |   `-- stripe.webhook.test.js
+|   |   |-- prepare-test-database.js
+|   |   |-- products
+|   |   |   |-- product.database.test.js
+|   |   |   |-- product.routes.test.js
+|   |   |   `-- product.service.test.js
+|   |   |-- setup.js
+|   |   |-- shipping
+|   |   |   |-- ghn.client.test.js
+|   |   |   |-- ghn.provider.test.js
+|   |   |   `-- shipping.service.test.js
+|   |   |-- staff
+|   |   |   `-- staff.service.test.js
+|   |   |-- support
+|   |   |   `-- support.service.test.js
+|   |   `-- wishlist
+|   |       `-- wishlist.service.test.js
+|   `-- vitest.config.js
 |-- docker-compose.yml
+|-- docs
+|   |-- CHECKLIST.md
+|   |-- IMPLEMENTATION_PLAN.md
+|   |-- ci.md
+|   `-- notes.txt
 |-- frontend
 |   |-- Dockerfile
+|   |-- dist
+|   |   |-- assets
+|   |   |   |-- index-B-ecPVeu.css
+|   |   |   `-- index-C--TZSeM.js
+|   |   |-- favicon.ico
+|   |   |-- images
+|   |   |-- index.html
+|   |   `-- logo.svg
+|   |-- e2e
+|   |   `-- customer-and-role-smoke.spec.js
 |   |-- index.html
 |   |-- nginx.conf
 |   |-- package.json
+|   |-- playwright.config.js
 |   |-- postcss.config.mjs
 |   |-- public
 |   |   |-- favicon.ico
@@ -201,7 +280,8 @@
 |   |   |   |   |-- components
 |   |   |   |   |   |-- FacebookLoginButton.jsx
 |   |   |   |   |   |-- GoogleLoginButton.jsx
-|   |   |   |   |   `-- ProtectedRoute.jsx
+|   |   |   |   |   |-- ProtectedRoute.jsx
+|   |   |   |   |   `-- ProtectedRoute.test.jsx
 |   |   |   |   |-- useAuth.js
 |   |   |   |   `-- useAuthActions.js
 |   |   |   |-- cart
@@ -212,6 +292,8 @@
 |   |   |   |   |   |-- CartSummary.jsx
 |   |   |   |   |   `-- CartSyncManager.jsx
 |   |   |   |   `-- useCartActions.js
+|   |   |   |-- chatbot
+|   |   |   |   `-- ChatbotWidget.jsx
 |   |   |   |-- checkout-orders
 |   |   |   |   |-- CheckoutPage.jsx
 |   |   |   |   |-- CheckoutSuccessPage.jsx
@@ -220,6 +302,7 @@
 |   |   |   |   |-- components
 |   |   |   |   |   `-- OrderDetails.jsx
 |   |   |   |   |-- orderService.js
+|   |   |   |   |-- shippingService.js
 |   |   |   |   `-- useOrderActions.js
 |   |   |   |-- newsletter
 |   |   |   |   |-- Newsletter.jsx
@@ -273,6 +356,7 @@
 |   |   |   |-- CareersPage.jsx
 |   |   |   |-- DashboardHomePage.jsx
 |   |   |   |-- NotFoundPage.jsx
+|   |   |   |-- NotFoundPage.test.jsx
 |   |   |   |-- WarrantyPage.jsx
 |   |   |   `-- home
 |   |   |       |-- Hero.jsx
@@ -282,16 +366,19 @@
 |   |   |   `-- index.js
 |   |   |-- styles
 |   |   |   `-- global.css
+|   |   |-- test
+|   |   |   `-- setup.js
 |   |   `-- utils
 |   |       |-- formatters.js
 |   |       |-- logger.js
 |   |       `-- notificationUtils.jsx
-|   `-- vite.config.js
-|-- notes.txt
+|   |-- test-results
+|   |-- vite.config.js
+|   `-- vitest.config.js
 |-- package-lock.json
 |-- package.json
 |-- scripts
 |   `-- generate-root-env.js
 `-- tree.txt
 
-63 directories, 231 files
+86 directories, 295 files
