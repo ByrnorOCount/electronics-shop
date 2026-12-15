@@ -49,6 +49,7 @@ export const login = async (req, res, next) => {
  */
 export const socialAuthCallback = async (req, res, next) => {
   try {
+    res.clearCookie("oauth_login_state");
     // The passport middleware attaches the user profile to req.user.
     // The service layer handles finding/creating the user and generating the token.
     const { token } = await authService.handleSocialLogin(req.user);
@@ -120,6 +121,7 @@ export const unlinkSocialAccount = async (req, res, next) => {
 
 export const socialAccountLinkCallback = async (req, res, next) => {
   try {
+    res.clearCookie("oauth_link_state");
     const { token } = await authService.handleSocialLogin(req.user);
     res.cookie("jwt", token, {
       httpOnly: true,

@@ -7,6 +7,7 @@ vi.mock("../../src/modules/auth/auth.model.js", () => ({
   findSocialAccountsByUserId: vi.fn(),
   unlinkSocialAccount: vi.fn(),
   createOAuthLinkState: vi.fn(),
+  createOAuthLoginState: vi.fn(),
 }));
 vi.mock("../../src/modules/loyalty/loyalty.service.js", () => ({
   addLoyaltyInfo: vi.fn(async (users) =>
@@ -21,6 +22,7 @@ import {
   getSocialAccounts,
   unlinkSocialAccount,
   createSocialLinkState,
+  createSocialLoginState,
 } from "../../src/modules/auth/auth.service.js";
 
 describe("authentication service", () => {
@@ -134,5 +136,21 @@ describe("authentication service", () => {
       "google",
       expect.any(String)
     );
+  });
+
+  it("creates short-lived social login state for supported providers", async () => {
+    authModel.createOAuthLoginState.mockResolvedValue(undefined);
+    const state = await createSocialLoginState("google");
+    expect(state).toEqual(expect.any(String));
+    expect(authModel.createOAuthLoginState).toHaveBeenCalledWith(
+      "google",
+      expect.any(String)
+    );
+  });
+
+  it("rejects unsupported social login state providers", async () => {
+    await expect(createSocialLoginState("github")).rejects.toMatchObject({
+      statusCode: 400,
+    });
   });
 });

@@ -318,12 +318,12 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 
 ### **Robust Social Login**
 
-- [ ] Register OAuth strategies once during application startup.
-- [ ] Generate and validate one-time OAuth `state` values and reject mismatched callbacks.
-- [ ] Move social account lookup, creation, and linking into transactions.
-- [ ] Lock and recover account rows safely during concurrent social logins.
-- [ ] Define and test verified-email account linking behavior for Google and Facebook.
-- [ ] Test provider races, placeholder emails, callback replay, state mismatch, and unique-constraint recovery.
+- [x] Register OAuth strategies once during application startup.
+- [x] Generate and validate one-time OAuth `state` values and reject mismatched callbacks.
+- [x] Move social account lookup, creation, and linking into transactions.
+- [x] Lock and recover account rows safely during concurrent social logins.
+- [x] Define and test verified-email account linking behavior for Google and Facebook.
+- [x] Test provider races, placeholder emails, callback replay, state mismatch, and unique-constraint recovery.
 
 ### **Chatbot Completion**
 
