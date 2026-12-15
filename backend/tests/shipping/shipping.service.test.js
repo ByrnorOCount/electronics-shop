@@ -22,6 +22,7 @@ import * as cartModel from "../../src/modules/cart/cart.model.js";
 import { convertUSDtoVND } from "../../src/core/utils/currency.js";
 import * as ghnProvider from "../../src/modules/shipping/ghn.provider.js";
 import { getCartShippingFee } from "../../src/modules/shipping/shipping.service.js";
+import env from "../../src/config/env.js";
 
 describe("shipping service", () => {
   const address = {
@@ -34,6 +35,7 @@ describe("shipping service", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    env.SHIPPING_PROVIDER = "local";
     ghnProvider.resolveAddress.mockResolvedValue({
       ...address,
       fullAddress: "1 Test Street, Test Ward, Test Province",
