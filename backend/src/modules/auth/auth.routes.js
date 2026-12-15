@@ -8,6 +8,11 @@ import {
   getSocialAccounts,
   unlinkSocialAccount,
   socialAccountLinkCallback,
+  getTwoFactorStatus,
+  setupTwoFactor,
+  enableTwoFactor,
+  disableTwoFactor,
+  verifyTwoFactor,
 } from "./auth.controller.js";
 import validate from "../../core/middlewares/validation.middleware.js";
 import authValidation from "./auth.validation.js";
@@ -23,9 +28,41 @@ const router = express.Router();
 // --- Local Authentication ---
 router.post("/register", validate(authValidation.register), register);
 router.post("/login", validate(authValidation.login), login);
+router.post(
+  "/2fa/verify",
+  validate(authValidation.verifyTwoFactor),
+  verifyTwoFactor
+);
 
 // --- Logout ---
 router.post("/logout", logout);
+
+router.get(
+  "/2fa/status",
+  authenticate,
+  isAuthenticated,
+  getTwoFactorStatus
+);
+router.post(
+  "/2fa/setup",
+  authenticate,
+  isAuthenticated,
+  setupTwoFactor
+);
+router.post(
+  "/2fa/enable",
+  authenticate,
+  isAuthenticated,
+  validate(authValidation.twoFactorCode),
+  enableTwoFactor
+);
+router.post(
+  "/2fa/disable",
+  authenticate,
+  isAuthenticated,
+  validate(authValidation.disableTwoFactor),
+  disableTwoFactor
+);
 
 // --- Social Login Routes ---
 

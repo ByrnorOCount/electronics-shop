@@ -20,6 +20,9 @@ export const findByProvider = (provider, providerId) => {
   return db("users").where({ provider, provider_id: providerId }).first();
 };
 
+export const findById = (userId) =>
+  db("users").where({ id: userId }).first();
+
 /**
  * Creates a new user.
  * @param {object} userData - The user data to insert.
@@ -173,6 +176,78 @@ export const consumeOAuthLoginState = async (provider, nonce) => {
     await trx("oauth_login_states").where({ id: state.id }).del();
     return true;
   });
+};
+
+export const setPendingTotpSecret = (userId, secret) =>
+  db("users").where({ id: userId }).update({
+    totp_pending_secret: secret,
+  });
+
+export const enableTotp = (userId, secret, recoveryCodes) =>
+  db("users").where({ id: userId }).update({
+    totp_secret: secret,
+    totp_pending_secret: null,
+    totp_enabled: true,
+    totp_recovery_codes: JSON.stringify(recoveryCodes),
+  });
+
+export const disableTotp = (userId) =>
+  db("users").where({ id: userId }).update({
+    totp_secret: null,
+    totp_pending_secret: null,
+    totp_enabled: false,
+    totp_recovery_codes: JSON.stringify([]),
+  });
+
+export const updateTotpRecoveryCodes = (userId, recoveryCodes) =>
+  db("users").where({ id: userId }).update({
+    totp_recovery_codes: JSON.stringify(recoveryCodes),
+  });
+
+export const createTwoFactorChallenge = async (userId) => {
+  const challenge = crypto.randomBytes(32).toString("hex");
+  const challengeHash = crypto
+    .createHash("sha256")
+    .update(challenge)
+    .digest("hex");
+  await db("two_factor_challenges").insert({
+    user_id: userId,
+    challenge_hash: challengeHash,
+    expires_at: db.raw("NOW() + INTERVAL '10 minutes'"),
+  });
+  await db("two_factor_challenges")
+    .where({ user_id: userId })
+    .whereNot({ challenge_hash: challengeHash })
+    .del();
+  return challenge;
+};
+
+export const consumeTwoFactorChallenge = async (challenge) => {
+  const challengeHash = crypto
+    .createHash("sha256")
+    .update(challenge)
+    .digest("hex");
+  return db.transaction(async (trx) => {
+    const row = await trx("two_factor_challenges")
+      .where({ challenge_hash: challengeHash })
+      .where("expires_at", ">", trx.raw("NOW()"))
+      .first()
+      .forUpdate();
+    if (!row) return null;
+    await trx("two_factor_challenges").where({ id: row.id }).del();
+    return row.user_id;
+  });
+};
+
+export const findTwoFactorChallenge = async (challenge) => {
+  const challengeHash = crypto
+    .createHash("sha256")
+    .update(challenge)
+    .digest("hex");
+  return db("two_factor_challenges")
+    .where({ challenge_hash: challengeHash })
+    .where("expires_at", ">", db.raw("NOW()"))
+    .first();
 };
 
 export const findOrCreateSocialUser = async ({

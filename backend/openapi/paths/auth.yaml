@@ -108,6 +108,67 @@
       "401":
         description: Unauthorized if no user was logged in.
 
+"auth/2fa/status":
+  get:
+    summary: Get two-factor authentication status
+    operationId: getTwoFactorStatus
+    tags:
+      - Authentication
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Current 2FA status.
+
+"auth/2fa/setup":
+  post:
+    summary: Create a pending authenticator enrollment
+    operationId: setupTwoFactor
+    tags:
+      - Authentication
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: QR code and authenticator setup URL.
+
+"auth/2fa/enable":
+  post:
+    summary: Verify and enable two-factor authentication
+    operationId: enableTwoFactor
+    tags:
+      - Authentication
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: 2FA enabled and recovery codes returned.
+
+"auth/2fa/disable":
+  post:
+    summary: Disable two-factor authentication
+    operationId: disableTwoFactor
+    tags:
+      - Authentication
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: 2FA disabled.
+
+"auth/2fa/verify":
+  post:
+    summary: Complete a login with a TOTP or recovery code
+    operationId: verifyTwoFactor
+    tags:
+      - Authentication
+    security: []
+    responses:
+      "200":
+        description: Login successful.
+      "401":
+        description: Challenge or verification code is invalid.
+
 "auth/facebook":
   get:
     summary: Initiate Facebook OAuth2 login

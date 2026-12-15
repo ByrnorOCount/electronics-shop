@@ -16,7 +16,31 @@ const login = {
   }),
 };
 
+const twoFactorCode = {
+  body: Joi.object().keys({
+    code: Joi.string().pattern(/^\d{6}$/).required(),
+  }),
+};
+
+const verifyTwoFactor = {
+  body: Joi.object().keys({
+    challenge: Joi.string().hex().length(64).required(),
+    code: Joi.string().pattern(/^\d{6}$/),
+    recoveryCode: Joi.string().pattern(/^[A-Za-z0-9-]{10,}$/),
+  }).or("code", "recoveryCode"),
+};
+
+const disableTwoFactor = {
+  body: Joi.object().keys({
+    code: Joi.string().pattern(/^\d{6}$/),
+    recoveryCode: Joi.string().pattern(/^[A-Za-z0-9-]{10,}$/),
+  }).or("code", "recoveryCode"),
+};
+
 export default {
   register,
   login,
+  twoFactorCode,
+  verifyTwoFactor,
+  disableTwoFactor,
 };
