@@ -45,8 +45,8 @@ const ProductDetailPage = () => {
   const {
     data: similarProductsData,
     isLoading: isLoadingSimilar,
-    request: fetchSimilarProducts,
-  } = useApi(productService.getProducts);
+    request: fetchRecommendedProducts,
+  } = useApi(productService.getRecommendations);
   const { addItem: addItemToCart } = useCartActions();
   const {
     addItem: addToWishlist,
@@ -54,7 +54,7 @@ const ProductDetailPage = () => {
     isLoading: isWishlistLoading,
   } = useWishlistActions();
 
-  const similarProducts = similarProductsData?.products;
+  const similarProducts = similarProductsData;
 
   useEffect(() => {
     let isCurrentPage = true;
@@ -65,13 +65,6 @@ const ProductDetailPage = () => {
       try {
         const viewedProduct = await fetchProduct(id);
         if (!isCurrentPage || !viewedProduct) return;
-
-        if (viewedProduct.category_name) {
-          fetchSimilarProducts({
-            category: viewedProduct.category_name,
-            limit: 5,
-          }).catch(() => {});
-        }
 
         let previousProductIds = [];
         try {
@@ -96,6 +89,11 @@ const ProductDetailPage = () => {
         } catch {
           previousProductIds = [];
         }
+
+        fetchRecommendedProducts(
+          [Number(viewedProduct.id), ...previousProductIds],
+          5
+        ).catch(() => {});
 
         const products = await Promise.all(
           previousProductIds.map(async (productId) => {

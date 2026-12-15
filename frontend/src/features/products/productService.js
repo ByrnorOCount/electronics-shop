@@ -66,6 +66,18 @@ const submitProductReview = async (productId, rating, review) => {
   return response.data.data;
 };
 
+const getRecommendations = async (viewedIds = [], limit = 8) => {
+  const cleanIds = [...new Set(viewedIds.map(Number))]
+    .filter((id) => Number.isInteger(id) && id > 0);
+  const response = await api.get("/products/recommendations", {
+    params: {
+      ...(cleanIds.length ? { viewedIds: cleanIds.join(",") } : {}),
+      limit,
+    },
+  });
+  return response.data.data;
+};
+
 const productService = {
   getProducts,
   getProductById,
@@ -73,6 +85,7 @@ const productService = {
   getProductCategories,
   getProductReviews,
   submitProductReview,
+  getRecommendations,
 };
 
 export default productService;

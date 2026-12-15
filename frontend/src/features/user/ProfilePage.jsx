@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { logout } from "../auth/authSlice";
@@ -6,12 +6,45 @@ import toast from "react-hot-toast";
 import Modal from "../../components/ui/Modal";
 import Button from "../../components/ui/Button";
 import Icon from "../../components/ui/Icon";
+import ProductCard from "../products/components/ProductCard";
+import { productService } from "../../api";
 
 export default function ProfilePage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { user } = useAppSelector((state) => state.auth);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [recommendedProducts, setRecommendedProducts] = useState([]);
+
+  useEffect(() => {
+    let isCurrentPage = true;
+    let viewedIds = [];
+    try {
+      const storedIds = JSON.parse(
+        window.localStorage.getItem("electronics-shop:recently-viewed") || "[]"
+      );
+      if (Array.isArray(storedIds)) {
+        viewedIds = storedIds
+          .map(Number)
+          .filter((id) => Number.isInteger(id) && id > 0);
+      }
+    } catch {
+      viewedIds = [];
+    }
+
+    productService
+      .getRecommendations(viewedIds, 4)
+      .then((products) => {
+        if (isCurrentPage) setRecommendedProducts(products);
+      })
+      .catch(() => {
+        if (isCurrentPage) setRecommendedProducts([]);
+      });
+
+    return () => {
+      isCurrentPage = false;
+    };
+  }, []);
 
   const handleLogout = () => {
     dispatch(logout());
@@ -96,6 +129,19 @@ export default function ProfilePage() {
               ? `${user.orders_to_next_tier} more eligible ${user.orders_to_next_tier === 1 ? "order" : "orders"} to ${user.loyalty_next_tier}`
               : "Highest tier reached"}
           </p>
+        </section>
+      )}
+
+      {recommendedProducts.length > 0 && (
+        <section className="mb-10" aria-labelledby="recommended-products-heading">
+          <h2 id="recommended-products-heading" className="mb-5 text-2xl font-bold">
+            Recommended for you
+          </h2>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {recommendedProducts.map((product) => (
+              <ProductCard key={product.id} product={product} showStockLabel />
+            ))}
+          </div>
         </section>
       )}
 
