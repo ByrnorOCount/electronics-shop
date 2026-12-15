@@ -149,3 +149,36 @@
         description: Bad Request (e.g., missing or invalid 'code' parameter).
       "500":
         description: Internal Server Error (e.g., failed to exchange code for token).
+
+"auth/social-accounts":
+  get:
+    summary: List linked social accounts
+    operationId: getSocialAccounts
+    tags:
+      - Authentication
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Linked provider identities.
+
+"auth/social-accounts/{provider}":
+  delete:
+    summary: Unlink a social provider
+    operationId: unlinkSocialAccount
+    tags:
+      - Authentication
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: provider
+        required: true
+        schema:
+          type: string
+          enum: [google, facebook]
+    responses:
+      "200":
+        description: Social account unlinked.
+      "409":
+        description: The provider is the user's final authentication method.

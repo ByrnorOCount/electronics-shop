@@ -3,16 +3,26 @@ import passport from "passport";
 import {
   useGoogleStrategy,
   useFacebookStrategy,
+  useGoogleLinkStrategy,
+  useFacebookLinkStrategy,
 } from "../../config/passport.js";
 import {
   register,
   login,
   socialAuthCallback,
   logout,
+  getSocialAccounts,
+  unlinkSocialAccount,
+  socialAccountLinkCallback,
 } from "./auth.controller.js";
 import validate from "../../core/middlewares/validation.middleware.js";
 import authValidation from "./auth.validation.js";
 import env from "../../config/env.js";
+import {
+  authenticate,
+  isAuthenticated,
+} from "../../core/middlewares/auth.middleware.js";
+import * as authService from "./auth.service.js";
 
 const router = express.Router();
 
@@ -64,6 +74,76 @@ router.get(
     session: false,
   }),
   socialAuthCallback // Use the new controller function
+);
+
+router.get(
+  "/social-accounts",
+  authenticate,
+  isAuthenticated,
+  getSocialAccounts
+);
+
+router.delete(
+  "/social-accounts/:provider",
+  authenticate,
+  isAuthenticated,
+  unlinkSocialAccount
+);
+
+router.get(
+  "/google/link",
+  authenticate,
+  isAuthenticated,
+  async (req, res, next) => {
+    try {
+    useGoogleLinkStrategy();
+    const state = await authService.createSocialLinkState(req.user.id, "google");
+    passport.authenticate("google-link", {
+      scope: ["profile", "email"],
+      state,
+      session: false,
+    })(req, res, next);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/google/link/callback",
+  passport.authenticate("google-link", {
+    failureRedirect: `${env.FRONTEND_URL}/settings?social_link=error`,
+    session: false,
+  }),
+  socialAccountLinkCallback
+);
+
+router.get(
+  "/facebook/link",
+  authenticate,
+  isAuthenticated,
+  async (req, res, next) => {
+    try {
+    useFacebookLinkStrategy();
+    const state = await authService.createSocialLinkState(req.user.id, "facebook");
+    passport.authenticate("facebook-link", {
+      scope: ["email"],
+      state,
+      session: false,
+    })(req, res, next);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  "/facebook/link/callback",
+  passport.authenticate("facebook-link", {
+    failureRedirect: `${env.FRONTEND_URL}/settings?social_link=error`,
+    session: false,
+  }),
+  socialAccountLinkCallback
 );
 
 export default router;

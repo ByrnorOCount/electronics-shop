@@ -95,3 +95,41 @@ export const logout = (req, res, next) => {
       .json(new ApiResponse(httpStatus.OK, null, "Logged out successfully"));
   });
 };
+
+export const getSocialAccounts = async (req, res, next) => {
+  try {
+    const accounts = await authService.getSocialAccounts(req.user.id);
+    res
+      .status(httpStatus.OK)
+      .json(new ApiResponse(httpStatus.OK, accounts));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const unlinkSocialAccount = async (req, res, next) => {
+  try {
+    await authService.unlinkSocialAccount(req.user.id, req.params.provider);
+    res
+      .status(httpStatus.OK)
+      .json(new ApiResponse(httpStatus.OK, null, "Social account unlinked."));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const socialAccountLinkCallback = async (req, res, next) => {
+  try {
+    const { token } = await authService.handleSocialLogin(req.user);
+    res.cookie("jwt", token, {
+      httpOnly: true,
+      secure: env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 24 * 60 * 60 * 1000,
+    });
+    res.redirect(`${env.FRONTEND_URL}/settings?social_link=success`);
+  } catch (error) {
+    logger.error("Social account linking callback failed:", error);
+    res.redirect(`${env.FRONTEND_URL}/settings?social_link=error`);
+  }
+};
