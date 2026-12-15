@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { useAuthActions } from "./useAuthActions";
 import GoogleLoginButton from "./components/GoogleLoginButton";
 import FacebookLoginButton from "./components/FacebookLoginButton";
+import { authService } from "../../api";
 
 const LoginPage = () => {
   const [formData, setFormData] = useState({
@@ -15,6 +16,9 @@ const LoginPage = () => {
     password: "",
   });
   const socialLoginStarted = useRef(false);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [twoFactorLoading, setTwoFactorLoading] = useState(false);
 
   const dispatch = useAppDispatch();
   const { login } = useAuthActions();
@@ -24,6 +28,32 @@ const LoginPage = () => {
   const searchParams = new URLSearchParams(location.search);
   const registrationSuccess = searchParams.get("status") === "registered";
   const socialLoginSuccess = searchParams.get("status") === "success";
+  const twoFactorChallenge =
+    searchParams.get("status") === "2fa"
+      ? searchParams.get("challenge")
+      : null;
+
+  const handleVerifyTwoFactor = async (event) => {
+    event.preventDefault();
+    if (!twoFactorChallenge) return;
+    setTwoFactorLoading(true);
+    try {
+      const payload = {
+        challenge: twoFactorChallenge,
+        ...(recoveryCode
+          ? { recoveryCode }
+          : { code: twoFactorCode }),
+      };
+      const result = await authService.verifyTwoFactor(payload);
+      dispatch(setCredentials({ token: result.token, user: result.user }));
+      toast.success("Login successful.");
+      navigate("/profile");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Two-factor verification failed.");
+    } finally {
+      setTwoFactorLoading(false);
+    }
+  };
 
   useEffect(() => {
     // This effect runs when the component mounts. If the URL contains
@@ -76,6 +106,51 @@ const LoginPage = () => {
     <div className="flex items-center justify-center min-h-screen bg-yellow-50">
       <div className="p-8 bg-white rounded-lg shadow-md w-full max-w-md">
         <h2 className="text-2xl font-bold text-center mb-6">Login</h2>
+        {twoFactorChallenge ? (
+          <form onSubmit={handleVerifyTwoFactor} className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Enter the 6-digit code from your authenticator app, or use one recovery code.
+            </p>
+            <div>
+              <label htmlFor="two-factor-code" className="block text-sm text-gray-700">
+                Authenticator code
+              </label>
+              <input
+                id="two-factor-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={twoFactorCode}
+                onChange={(event) => {
+                  setTwoFactorCode(event.target.value);
+                  setRecoveryCode("");
+                }}
+                className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label htmlFor="recovery-code" className="block text-sm text-gray-700">
+                Recovery code
+              </label>
+              <input
+                id="recovery-code"
+                value={recoveryCode}
+                onChange={(event) => {
+                  setRecoveryCode(event.target.value);
+                  setTwoFactorCode("");
+                }}
+                className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={twoFactorLoading || (!twoFactorCode && !recoveryCode)}
+              className="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 disabled:bg-indigo-300"
+            >
+              Verify and log in
+            </button>
+          </form>
+        ) : (
+          <>
         {registrationSuccess && (
           <p className="text-green-600 bg-green-100 p-3 rounded-md text-center mb-4">
             Registration successful! Please log in.
@@ -139,6 +214,8 @@ const LoginPage = () => {
             Register
           </Link>
         </p>
+          </>
+        )}
       </div>
     </div>
   );

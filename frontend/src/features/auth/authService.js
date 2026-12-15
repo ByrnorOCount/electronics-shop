@@ -47,6 +47,31 @@ const unlinkSocialAccount = async (provider) => {
   return response.data.data;
 };
 
+const getTwoFactorStatus = async () => {
+  const response = await api.get("/auth/2fa/status");
+  return response.data.data;
+};
+
+const setupTwoFactor = async () => {
+  const response = await api.post("/auth/2fa/setup");
+  return response.data.data;
+};
+
+const enableTwoFactor = async (code) => {
+  const response = await api.post("/auth/2fa/enable", { code });
+  return response.data.data;
+};
+
+const disableTwoFactor = async (payload) => {
+  const response = await api.post("/auth/2fa/disable", payload);
+  return response.data.data;
+};
+
+const verifyTwoFactor = async (payload) => {
+  const response = await api.post("/auth/2fa/verify", payload);
+  return response.data.data;
+};
+
 const authService = {
   register,
   login,
@@ -54,6 +79,11 @@ const authService = {
   getMe,
   getSocialAccounts,
   unlinkSocialAccount,
+  getTwoFactorStatus,
+  setupTwoFactor,
+  enableTwoFactor,
+  disableTwoFactor,
+  verifyTwoFactor,
 };
 
 export default authService;

@@ -128,6 +128,10 @@ const authSlice = createSlice({
       })
       .addCase(loginUser.fulfilled, (state, action) => {
         state.status = "succeeded";
+        if (action.payload?.twoFactorRequired) {
+          state.status = "idle";
+          return;
+        }
         // Use the setCredentials reducer to update state
         authSlice.caseReducers.setCredentials(state, action);
       })

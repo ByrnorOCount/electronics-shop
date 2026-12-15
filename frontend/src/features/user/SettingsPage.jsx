@@ -42,6 +42,11 @@ export default function SettingsPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [socialAccounts, setSocialAccounts] = useState([]);
   const [socialAccountsLoading, setSocialAccountsLoading] = useState(true);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [twoFactorSetup, setTwoFactorSetup] = useState(null);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState([]);
+  const [twoFactorLoading, setTwoFactorLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -60,6 +65,63 @@ export default function SettingsPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    authService
+      .getTwoFactorStatus()
+      .then((status) => {
+        if (active) setTwoFactorEnabled(status.enabled);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSetupTwoFactor = async () => {
+    setTwoFactorLoading(true);
+    try {
+      setTwoFactorSetup(await authService.setupTwoFactor());
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not start 2FA setup.");
+    } finally {
+      setTwoFactorLoading(false);
+    }
+  };
+
+  const handleEnableTwoFactor = async (event) => {
+    event.preventDefault();
+    setTwoFactorLoading(true);
+    try {
+      const result = await authService.enableTwoFactor(twoFactorCode);
+      setRecoveryCodes(result.recoveryCodes);
+      setTwoFactorEnabled(true);
+      setTwoFactorSetup(null);
+      setTwoFactorCode("");
+      toast.success("Two-factor authentication enabled.");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not enable 2FA.");
+    } finally {
+      setTwoFactorLoading(false);
+    }
+  };
+
+  const handleDisableTwoFactor = async () => {
+    const code = window.prompt("Enter a current 2FA authenticator code:");
+    if (!code) return;
+    setTwoFactorLoading(true);
+    try {
+      await authService.disableTwoFactor({ code });
+      setTwoFactorEnabled(false);
+      setRecoveryCodes([]);
+      toast.success("Two-factor authentication disabled.");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not disable 2FA.");
+    } finally {
+      setTwoFactorLoading(false);
+    }
+  };
 
   const handleUnlinkSocialAccount = async (provider) => {
     try {
@@ -267,6 +329,85 @@ export default function SettingsPage() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </section>
+
+          <section className="border-b pb-8 mb-8">
+            <h3 className="text-lg font-medium text-gray-900 mb-2">
+              Two-factor authentication
+            </h3>
+            {recoveryCodes.length > 0 && (
+              <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-4">
+                <p className="mb-2 text-sm font-semibold text-amber-900">
+                  Save these recovery codes now. They will not be shown again.
+                </p>
+                <div className="grid grid-cols-2 gap-2 font-mono text-sm">
+                  {recoveryCodes.map((code) => (
+                    <span key={code}>{code}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {twoFactorSetup ? (
+              <form onSubmit={handleEnableTwoFactor} className="space-y-4">
+                <div className="flex flex-col items-start gap-4 sm:flex-row">
+                  <img
+                    src={twoFactorSetup.qrCodeDataUrl}
+                    alt="Two-factor QR code"
+                    className="h-44 w-44 border bg-white p-2"
+                  />
+                  <p className="text-sm text-gray-600">
+                    Scan this QR code with an authenticator app, then enter a current code to confirm.
+                  </p>
+                </div>
+                <div>
+                  <label htmlFor="enable-two-factor-code" className="block text-sm font-medium text-gray-700">
+                    Authenticator code
+                  </label>
+                  <input
+                    id="enable-two-factor-code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={twoFactorCode}
+                    onChange={(event) => setTwoFactorCode(event.target.value)}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={twoFactorLoading}
+                  className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white"
+                >
+                  Enable 2FA
+                </button>
+              </form>
+            ) : (
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-gray-600">
+                  {twoFactorEnabled
+                    ? "Two-factor authentication is enabled."
+                    : "Add an authenticator app as a second sign-in step."}
+                </p>
+                {twoFactorEnabled ? (
+                  <button
+                    type="button"
+                    onClick={handleDisableTwoFactor}
+                    disabled={twoFactorLoading}
+                    className="text-sm font-medium text-red-600"
+                  >
+                    Disable
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSetupTwoFactor}
+                    disabled={twoFactorLoading}
+                    className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white"
+                  >
+                    Set up
+                  </button>
+                )}
               </div>
             )}
           </section>

@@ -15,6 +15,10 @@ export const useAuthActions = () => {
     return dispatch(loginUser(credentials))
       .unwrap()
       .then((data) => {
+        if (data.twoFactorRequired) {
+          navigate(`/login?status=2fa&challenge=${encodeURIComponent(data.challenge)}`);
+          return data;
+        }
         toast.success(`Welcome back, ${data.user.first_name}!`);
         navigate("/profile");
         return data;
