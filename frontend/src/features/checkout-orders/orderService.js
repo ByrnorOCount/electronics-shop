@@ -64,6 +64,11 @@ const preflightCheckout = async (zone = "local") => {
   return response.data.data;
 };
 
+const reorderOrder = async (orderId) => {
+  const response = await api.post(`/orders/${orderId}/reorder`);
+  return response.data.data;
+};
+
 const orderService = {
   generateOtp,
   createCodOrder,
@@ -71,6 +76,7 @@ const orderService = {
   getOrderHistory,
   getOrderBySessionId,
   preflightCheckout,
+  reorderOrder,
 };
 
 export default orderService;
