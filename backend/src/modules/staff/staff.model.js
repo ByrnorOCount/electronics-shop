@@ -65,10 +65,10 @@ export const findAllOrders = (options = {}) => {
     query.whereRaw("LOWER(orders.status) = LOWER(?)", [options.status]);
   }
   if (options.dateFrom) {
-    query.where("orders.created_at", ">=", `${options.dateFrom}T00:00:00.000Z`);
+    query.whereRaw("orders.created_at::date >= ?::date", [options.dateFrom]);
   }
   if (options.dateTo) {
-    query.where("orders.created_at", "<=", `${options.dateTo}T23:59:59.999Z`);
+    query.whereRaw("orders.created_at::date <= ?::date", [options.dateTo]);
   }
   const [field, order] = options.sortBy
     ? options.sortBy.split(":")
