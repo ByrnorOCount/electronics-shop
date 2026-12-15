@@ -2,7 +2,9 @@ import React from "react";
 import Icon from "../../../components/ui/Icon";
 
 const GoogleLoginButton = () => {
-  const apiUrl = import.meta.env.VITE_API_BASE_URL.replace("/api", "");
+  const apiUrl = (
+    import.meta.env.VITE_API_BASE_URL || "http://localhost:3001/api"
+  ).replace(/\/api\/?$/, "");
   const googleLoginUrl = `${apiUrl}/api/auth/google`;
 
   return (
