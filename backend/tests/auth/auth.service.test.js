@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../src/modules/auth/auth.model.js", () => ({
   create: vi.fn(),
   findByEmail: vi.fn(),
+  findSocialAccountsByUserId: vi.fn(),
+  unlinkSocialAccount: vi.fn(),
+  createOAuthLinkState: vi.fn(),
 }));
 vi.mock("../../src/modules/loyalty/loyalty.service.js", () => ({
   addLoyaltyInfo: vi.fn(async (users) =>
@@ -12,7 +15,13 @@ vi.mock("../../src/modules/loyalty/loyalty.service.js", () => ({
 }));
 
 import * as authModel from "../../src/modules/auth/auth.model.js";
-import { login, register } from "../../src/modules/auth/auth.service.js";
+import {
+  login,
+  register,
+  getSocialAccounts,
+  unlinkSocialAccount,
+  createSocialLinkState,
+} from "../../src/modules/auth/auth.service.js";
 
 describe("authentication service", () => {
   beforeEach(() => {
@@ -98,5 +107,32 @@ describe("authentication service", () => {
     await expect(
       login("customer@example.test", "WrongPassword123!")
     ).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  it("lists linked social accounts", async () => {
+    authModel.findSocialAccountsByUserId.mockResolvedValue([
+      { provider: "google", provider_id: "google-1" },
+    ]);
+
+    await expect(getSocialAccounts(8)).resolves.toEqual([
+      { provider: "google", provider_id: "google-1" },
+    ]);
+  });
+
+  it("rejects unsupported social unlink providers", async () => {
+    await expect(unlinkSocialAccount(8, "github")).rejects.toMatchObject({
+      statusCode: 400,
+    });
+  });
+
+  it("creates short-lived social linking state", async () => {
+    authModel.createOAuthLinkState.mockResolvedValue(undefined);
+    const state = await createSocialLinkState(8, "google");
+    expect(state).toEqual(expect.any(String));
+    expect(authModel.createOAuthLinkState).toHaveBeenCalledWith(
+      8,
+      "google",
+      expect.any(String)
+    );
   });
 });

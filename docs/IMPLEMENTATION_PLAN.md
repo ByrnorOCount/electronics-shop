@@ -7,7 +7,7 @@ This document expands the remaining work from `notes.txt` and `CHECKLIST.md` int
 1. Harden cart and checkout stock behavior.
 2. Add real Vietnamese address selection and GHN shipping.
 3. Reconcile and harden Stripe checkout and webhooks.
-4. Harden social login and account linking. [UNNECESSARY DON'T TOUCH]
+4. Harden social login and account linking.
 5. Improve the chatbot and active guidance.
 6. Add database indexes and external-integration tests.
 7. Add frontend tests and CI/CD.
