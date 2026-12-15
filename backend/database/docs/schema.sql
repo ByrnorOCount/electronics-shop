@@ -142,3 +142,34 @@ CREATE TABLE "support_ticket_replies" (
   "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Query optimization indexes from 20261215090000_add_query_optimization_indexes.js
+CREATE INDEX "products_category_featured_price_idx"
+  ON "products" ("category_id", "is_featured", "price");
+CREATE INDEX "products_category_stock_idx"
+  ON "products" ("category_id", "stock");
+CREATE INDEX "products_stock_idx" ON "products" ("stock");
+CREATE INDEX "products_price_idx" ON "products" ("price");
+CREATE INDEX "products_created_at_idx" ON "products" ("created_at");
+
+CREATE INDEX "cart_items_user_id_idx" ON "cart_items" ("user_id");
+CREATE INDEX "cart_items_product_id_idx" ON "cart_items" ("product_id");
+
+CREATE INDEX "orders_user_created_at_idx" ON "orders" ("user_id", "created_at");
+CREATE INDEX "orders_status_created_at_idx" ON "orders" ("status", "created_at");
+
+CREATE INDEX "order_items_order_id_idx" ON "order_items" ("order_id");
+CREATE INDEX "order_items_product_id_idx" ON "order_items" ("product_id");
+
+CREATE INDEX "notifications_user_read_created_at_idx"
+  ON "notifications" ("user_id", "is_read", "created_at");
+
+CREATE INDEX "support_tickets_owner_status_created_at_idx"
+  ON "support_tickets" ("user_id", "status", "created_at");
+CREATE INDEX "support_tickets_status_created_at_idx"
+  ON "support_tickets" ("status", "created_at");
+CREATE INDEX "support_ticket_replies_ticket_created_at_idx"
+  ON "support_ticket_replies" ("ticket_id", "created_at");
+
+CREATE INDEX "wishlists_user_id_idx" ON "wishlists" ("user_id");
+CREATE INDEX "wishlists_product_id_idx" ON "wishlists" ("product_id");

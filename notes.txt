@@ -194,4 +194,4 @@ use both local generated and GHN for shipping
 improve chatbot: only remove chatbot stylization, dont remove product links aka [link](text); extend timeout limit and other ai limits
 chatbot ACTIVELY guide products (give an annoying "1" notif on the bottom right floating icon)
 finish the rest of the checklist.md
-perhaps add better location selection with an easy api that gives good info on vietnamese addresses
+perhaps add better location selection with an easy api that gives good info on vietnamese addresses (covered by GHN)
