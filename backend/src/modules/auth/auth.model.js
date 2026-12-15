@@ -151,3 +151,125 @@ export const consumeOAuthLinkState = async (userId, provider, nonce) => {
     return true;
   });
 };
+
+export const createOAuthLoginState = async (provider, nonce) => {
+  const nonceHash = crypto.createHash("sha256").update(nonce).digest("hex");
+  await db("oauth_login_states").insert({
+    provider,
+    nonce_hash: nonceHash,
+    expires_at: db.raw("NOW() + INTERVAL '10 minutes'"),
+  });
+};
+
+export const consumeOAuthLoginState = async (provider, nonce) => {
+  const nonceHash = crypto.createHash("sha256").update(nonce).digest("hex");
+  return db.transaction(async (trx) => {
+    const state = await trx("oauth_login_states")
+      .where({ provider, nonce_hash: nonceHash })
+      .where("expires_at", ">", trx.raw("NOW()"))
+      .first()
+      .forUpdate();
+    if (!state) return false;
+    await trx("oauth_login_states").where({ id: state.id }).del();
+    return true;
+  });
+};
+
+export const findOrCreateSocialUser = async ({
+  provider,
+  providerId,
+  email,
+  firstName,
+  lastName,
+}) => {
+  return db.transaction(async (trx) => {
+    await trx.raw(
+      "SELECT pg_advisory_xact_lock(hashtext(?))",
+      [`social:${provider}:${providerId}`]
+    );
+
+    const existingIdentity = await trx("social_accounts")
+      .join("users", "social_accounts.user_id", "users.id")
+      .where({
+        "social_accounts.provider": provider,
+        "social_accounts.provider_id": providerId,
+      })
+      .select("users.*")
+      .first();
+    if (existingIdentity) return existingIdentity;
+
+    const legacyIdentity = await trx("users")
+      .where({ provider, provider_id: providerId })
+      .first();
+    if (legacyIdentity) {
+      await trx("social_accounts")
+        .insert({
+          user_id: legacyIdentity.id,
+          provider,
+          provider_id: providerId,
+        })
+        .onConflict(["provider", "provider_id"])
+        .ignore();
+      return legacyIdentity;
+    }
+
+    await trx.raw(
+      "SELECT pg_advisory_xact_lock(hashtext(?))",
+      [`email:${email.toLowerCase()}`]
+    );
+    const existingEmail = await trx("users")
+      .whereRaw("LOWER(email) = ?", [email.toLowerCase()])
+      .first()
+      .forUpdate();
+    if (existingEmail) {
+      const error = new Error(
+        "An account already uses this email. Log in and link the provider from Login & Security."
+      );
+      error.code = "ACCOUNT_LINK_REQUIRED";
+      throw error;
+    }
+
+    try {
+      const [newUser] = await trx("users")
+        .insert({
+          first_name: firstName,
+          last_name: lastName,
+          email,
+          provider,
+          provider_id: providerId,
+          is_verified: true,
+        })
+        .returning("*");
+      await trx("social_accounts").insert({
+        user_id: newUser.id,
+        provider,
+        provider_id: providerId,
+      });
+      return newUser;
+    } catch (error) {
+      if (error.code === "23505") {
+        const racedIdentity = await trx("social_accounts")
+          .join("users", "social_accounts.user_id", "users.id")
+          .where({
+            "social_accounts.provider": provider,
+            "social_accounts.provider_id": providerId,
+          })
+          .select("users.*")
+          .first();
+        if (racedIdentity) return racedIdentity;
+
+        const racedEmail = await trx("users")
+          .whereRaw("LOWER(email) = ?", [email.toLowerCase()])
+          .first();
+        if (racedEmail) {
+          const conflict = new Error(
+            "An account already uses this email. Log in and link the provider from Login & Security."
+          );
+          conflict.code = "ACCOUNT_LINK_REQUIRED";
+          throw conflict;
+        }
+      }
+      throw error;
+    }
+  });
+};

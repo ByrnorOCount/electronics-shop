@@ -33,10 +33,19 @@ export const up = async (knex) => {
     table.timestamp("expires_at").notNullable();
     table.timestamps(true, true);
   });
+
+  await knex.schema.createTable("oauth_login_states", (table) => {
+    table.increments("id").primary();
+    table.string("provider").notNullable();
+    table.string("nonce_hash", 64).notNullable().unique();
+    table.timestamp("expires_at").notNullable();
+    table.timestamps(true, true);
+  });
 };
 
 export const down = (knex) => {
   return knex.schema
+    .dropTableIfExists("oauth_login_states")
     .dropTableIfExists("oauth_link_states")
     .dropTableIfExists("social_accounts");
 };
