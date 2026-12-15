@@ -57,6 +57,24 @@ npm test --workspace=backend
 npm run build --workspace=frontend
 ```
 
+Frontend component tests and browser smoke tests:
+
+```powershell
+npm test --workspace=frontend
+npm run test:e2e --workspace=frontend
+```
+
+Install the Playwright Chromium browser once before running browser tests:
+
+```powershell
+npx playwright install chromium
+```
+
+GitHub Actions runs PostgreSQL-backed backend tests and the frontend build, component
+tests, and Playwright smoke suite on pushes and pull requests. Repository branch protection
+should require the `Backend Tests / test` and `Frontend Tests / test` checks. See
+[docs/ci.md](./docs/ci.md) for details.
+
 ## Local test accounts and Stripe card
 
 The development seed creates these demo accounts, all using the seeded password `Password123!`:
