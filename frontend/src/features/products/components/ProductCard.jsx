@@ -8,7 +8,34 @@ import { useCartActions } from "../../cart/useCartActions";
 import { useWishlistActions } from "../../wishlist/useWishlistActions";
 import Button from "../../../components/ui/Button";
 
-export default function ProductCard({ product }) {
+export function StockAvailabilityLabel({ stock }) {
+  const available = Number(stock) > 0;
+  const quantity = Number(stock);
+
+  if (!available) {
+    return (
+      <p className="text-xs font-semibold text-red-600" role="status">
+        Out of stock
+      </p>
+    );
+  }
+
+  if (quantity <= 10) {
+    return (
+      <p className="text-xs font-semibold text-orange-600" role="status">
+        Only {quantity} left in stock
+      </p>
+    );
+  }
+
+  return (
+    <p className="text-xs font-semibold text-green-700" role="status">
+      In stock
+    </p>
+  );
+}
+
+export default function ProductCard({ product, showStockLabel = false }) {
   const token = useAppSelector(selectToken); // Get the token to check if user is logged in
   const wishlistItems = useAppSelector((state) => state.wishlist.items);
   const isWishlisted = wishlistItems.some((item) => item.id === product.id);
@@ -75,6 +102,11 @@ export default function ProductCard({ product }) {
       </div>
       <div className="p-4">
         <h3 className="font-bold text-lg truncate">{product.name}</h3>
+        {showStockLabel && (
+          <div className="mt-2">
+            <StockAvailabilityLabel stock={product.stock} />
+          </div>
+        )}
         <p className="text-gray-600 text-sm mt-1 mb-1 h-10">
           {product.description}
         </p>

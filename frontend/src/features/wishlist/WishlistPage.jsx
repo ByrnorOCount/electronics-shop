@@ -11,11 +11,19 @@ export default function WishlistPage() {
   const { token } = useAppSelector((state) => state.auth);
 
   useEffect(() => {
-    // Fetch wishlist only if the user is logged in and the list hasn't been fetched yet.
-    if (token && status === "idle") {
+    if (!token) return undefined;
+
+    const refreshWishlist = () => {
       dispatch(fetchWishlist());
-    }
-  }, [token, status, dispatch]);
+    };
+
+    refreshWishlist();
+    window.addEventListener("focus", refreshWishlist);
+
+    return () => {
+      window.removeEventListener("focus", refreshWishlist);
+    };
+  }, [token, dispatch]);
 
   let content;
 
@@ -44,7 +52,11 @@ export default function WishlistPage() {
     content = (
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
         {items.map((product) => (
-          <ProductCard key={product.id} product={product} />
+          <ProductCard
+            key={product.id}
+            product={product}
+            showStockLabel
+          />
         ))}
       </div>
     );
