@@ -20,9 +20,30 @@ export const create = async (ticketData) => {
  */
 export const findByUserId = (userId, filter = {}) => {
   return db("support_tickets")
-    .where({ user_id: userId })
+    .where("support_tickets.user_id", userId)
     .where(filter)
-    .orderBy("created_at", "desc");
+    .select(
+      "support_tickets.*",
+      db.raw(`
+        EXISTS (
+          SELECT 1
+          FROM support_ticket_replies
+          JOIN users ON users.id = support_ticket_replies.user_id
+          WHERE support_ticket_replies.ticket_id = support_tickets.id
+            AND users.role IN ('staff', 'admin')
+        ) as staff_replied
+      `),
+      db.raw(`
+        (
+          SELECT MAX(support_ticket_replies.created_at)
+          FROM support_ticket_replies
+          JOIN users ON users.id = support_ticket_replies.user_id
+          WHERE support_ticket_replies.ticket_id = support_tickets.id
+            AND users.role IN ('staff', 'admin')
+        ) as staff_reply_at
+      `)
+    )
+    .orderBy("support_tickets.created_at", "desc");
 };
 
 /**
