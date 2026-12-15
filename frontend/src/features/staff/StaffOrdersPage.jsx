@@ -122,6 +122,15 @@ const OrderRow = ({
 };
 
 const StaffOrdersPage = () => {
+  const FILTER_STORAGE_KEY = "staff-order-filters";
+  const storedFilters = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(FILTER_STORAGE_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  })();
+
   const {
     data: orders,
     status,
@@ -133,14 +142,31 @@ const StaffOrdersPage = () => {
   const [modalOrder, setModalOrder] = useState(null);
   const [selectedStatus, setSelectedStatus] = useState("");
   const [shipmentLoadingId, setShipmentLoadingId] = useState(null);
+  const [statusFilter, setStatusFilter] = useState(
+    storedFilters.status || ""
+  );
+  const [dateFrom, setDateFrom] = useState(storedFilters.dateFrom || "");
+  const [dateTo, setDateTo] = useState(storedFilters.dateTo || "");
 
   const { isLoading: isUpdating, request: updateOrderStatus } = useApi(
     staffService.updateOrderStatus
   );
 
   useEffect(() => {
-    fetchAllOrders();
-  }, [fetchAllOrders]);
+    const filters = {};
+    if (statusFilter) filters.status = statusFilter;
+    if (dateFrom) filters.dateFrom = dateFrom;
+    if (dateTo) filters.dateTo = dateTo;
+
+    localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(filters));
+    fetchAllOrders(filters);
+  }, [statusFilter, dateFrom, dateTo, fetchAllOrders]);
+
+  const clearFilters = () => {
+    setStatusFilter("");
+    setDateFrom("");
+    setDateTo("");
+  };
 
   const handleOpenModal = (order) => {
     setModalOrder(order);
@@ -243,8 +269,53 @@ const StaffOrdersPage = () => {
     <div className="max-w-7xl mx-auto px-4 py-8">
       <h1 className="text-3xl font-bold mb-8">Manage Orders</h1>
       <div className="bg-white p-6 rounded-lg shadow-md">
+        <div className="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <label className="block text-sm font-medium text-gray-700">
+            Status
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="mt-1 w-full p-2 border border-gray-300 rounded-md"
+            >
+              <option value="">All statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Processing">Processing</option>
+              <option value="Shipped">Shipped</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </label>
+          <label className="block text-sm font-medium text-gray-700">
+            From date
+            <input
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(event) => setDateFrom(event.target.value)}
+              className="mt-1 w-full p-2 border border-gray-300 rounded-md"
+            />
+          </label>
+          <label className="block text-sm font-medium text-gray-700">
+            To date
+            <input
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(event) => setDateTo(event.target.value)}
+              className="mt-1 w-full p-2 border border-gray-300 rounded-md"
+            />
+          </label>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={clearFilters}
+            disabled={!statusFilter && !dateFrom && !dateTo}
+          >
+            Clear filters
+          </Button>
+        </div>
         {orders.length === 0 ? (
-          <p className="text-gray-800">There are no orders to display.</p>
+          <p className="text-gray-800">There are no orders matching these filters.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
