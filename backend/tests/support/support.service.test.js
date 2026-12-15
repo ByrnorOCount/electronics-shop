@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../src/modules/support/support.model.js", () => ({
   create: vi.fn(),
   createReply: vi.fn(),
+  findByUserId: vi.fn(),
   findById: vi.fn(),
   findByIdAndUserId: vi.fn(),
   findRepliesByTicketId: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("../../src/modules/support/support.model.js", () => ({
 import * as supportModel from "../../src/modules/support/support.model.js";
 import {
   addTicketReply,
+  getUserTickets,
   getTicketById,
   submitTicket,
   updateTicketStatus,
@@ -34,6 +36,29 @@ describe("support service", () => {
       message: "Question",
       status: "open",
     });
+  });
+
+  it("returns staff reply indicators for the user's ticket list", async () => {
+    supportModel.findByUserId.mockResolvedValue([
+      {
+        id: 12,
+        status: "open",
+        staff_replied: true,
+        staff_reply_at: new Date("2026-12-15T10:00:00Z"),
+      },
+      {
+        id: 13,
+        status: "in_progress",
+        staff_replied: false,
+        staff_reply_at: null,
+      },
+    ]);
+
+    await expect(getUserTickets(7)).resolves.toEqual([
+      expect.objectContaining({ id: 12, staff_replied: true }),
+      expect.objectContaining({ id: 13, staff_replied: false }),
+    ]);
+    expect(supportModel.findByUserId).toHaveBeenCalledWith(7);
   });
 
   it("does not expose another user's ticket", async () => {

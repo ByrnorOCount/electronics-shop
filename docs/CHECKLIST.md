@@ -421,7 +421,7 @@ This section lists tasks for future development cycles, based on the expanded re
 - [ ] **Product Comparison:** Compare selected products side by side using their key specifications.
 - [ ] **Remember Product-List Preferences:** Preserve selected filters and sort order when customers navigate between product lists and product details.
 - [x] **Wishlist Stock Labels:** Show current stock availability for products in a customer's wishlist.
-- [ ] **Support Ticket Status and Reply Indicators:** Show ticket status and whether staff has responded.
+- [x] **Support Ticket Status and Reply Indicators:** Show ticket status and whether staff has responded.
 
 ### Staff Workflow
 
