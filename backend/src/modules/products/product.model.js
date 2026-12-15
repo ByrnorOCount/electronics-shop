@@ -108,6 +108,49 @@ export const findById = async (id) => {
     .first();
 };
 
+export const findReviewsByProductId = async (productId) => {
+  return db("product_reviews")
+    .join("users", "product_reviews.user_id", "users.id")
+    .where("product_reviews.product_id", productId)
+    .select(
+      "product_reviews.id",
+      "product_reviews.product_id",
+      "product_reviews.user_id",
+      "product_reviews.rating",
+      "product_reviews.review",
+      "product_reviews.created_at",
+      "users.first_name",
+      "users.last_name"
+    )
+    .orderBy("product_reviews.created_at", "desc");
+};
+
+export const findReviewByUserAndProduct = (productId, userId) => {
+  return db("product_reviews")
+    .where({ product_id: productId, user_id: userId })
+    .first();
+};
+
+export const hasDeliveredPurchase = async (productId, userId) => {
+  const purchase = await db("order_items")
+    .join("orders", "order_items.order_id", "orders.id")
+    .where({
+      "order_items.product_id": productId,
+      "orders.user_id": userId,
+    })
+    .whereRaw("LOWER(orders.status) = 'delivered'")
+    .select("order_items.id")
+    .first();
+  return Boolean(purchase);
+};
+
+export const createReview = async (productId, userId, rating, review) => {
+  const [created] = await db("product_reviews")
+    .insert({ product_id: productId, user_id: userId, rating, review })
+    .returning("*");
+  return created;
+};
+
 /**
  * Fetches multiple products by their IDs within a transaction and locks them for update.
  * @param {Array<number>} ids - An array of product IDs.

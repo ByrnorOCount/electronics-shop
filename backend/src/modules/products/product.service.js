@@ -77,6 +77,137 @@ export const getProductById = async (id) => {
   return product;
 };
 
+export const getProductReviews = async (productId, user = null) => {
+  const parsedProductId = Number(productId);
+  if (!Number.isInteger(parsedProductId) || parsedProductId <= 0) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Invalid product id");
+  }
+
+  const product = await productModel.findById(parsedProductId);
+  if (!product) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Product not found");
+  }
+
+  const reviews = await productModel.findReviewsByProductId(parsedProductId);
+  const averageRating =
+    reviews.length === 0
+      ? 0
+      : reviews.reduce((sum, item) => sum + Number(item.rating), 0) /
+        reviews.length;
+
+  let canReview = false;
+  let reviewReason = "Sign in to write a review.";
+
+  if (user) {
+    const role = String(user.role || "").toLowerCase();
+    if (role !== "customer") {
+      reviewReason = "Only customer accounts can write reviews.";
+    } else if (!user.is_verified) {
+      reviewReason = "Verify your email before writing a review.";
+    } else {
+      const existingReview = await productModel.findReviewByUserAndProduct(
+        parsedProductId,
+        user.id
+      );
+      if (existingReview) {
+        reviewReason = "You have already reviewed this product.";
+      } else {
+        const purchased = await productModel.hasDeliveredPurchase(
+          parsedProductId,
+          user.id
+        );
+        if (purchased) {
+          canReview = true;
+          reviewReason = null;
+        } else {
+          reviewReason =
+            "Only verified customers who received this product can review it.";
+        }
+      }
+    }
+  }
+
+  return {
+    reviews,
+    averageRating: Number(averageRating.toFixed(1)),
+    reviewCount: reviews.length,
+    canReview,
+    reviewReason,
+  };
+};
+
+export const submitProductReview = async (
+  productId,
+  user,
+  rating,
+  review
+) => {
+  const parsedProductId = Number(productId);
+  const parsedRating = Number(rating);
+  if (!Number.isInteger(parsedProductId) || parsedProductId <= 0) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Invalid product id");
+  }
+  if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Rating must be between 1 and 5.");
+  }
+  if (typeof review !== "string" || review.trim().length < 10) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "Review text must be at least 10 characters."
+    );
+  }
+  if (review.trim().length > 2000) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "Review text must not exceed 2000 characters."
+    );
+  }
+  if (String(user.role || "").toLowerCase() !== "customer") {
+    throw new ApiError(
+      httpStatus.FORBIDDEN,
+      "Only customer accounts can write reviews."
+    );
+  }
+  if (!user.is_verified) {
+    throw new ApiError(
+      httpStatus.FORBIDDEN,
+      "Verify your email before writing a review."
+    );
+  }
+
+  const product = await productModel.findById(parsedProductId);
+  if (!product) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Product not found");
+  }
+  const existing = await productModel.findReviewByUserAndProduct(
+    parsedProductId,
+    user.id
+  );
+  if (existing) {
+    throw new ApiError(
+      httpStatus.CONFLICT,
+      "You have already reviewed this product."
+    );
+  }
+  const purchased = await productModel.hasDeliveredPurchase(
+    parsedProductId,
+    user.id
+  );
+  if (!purchased) {
+    throw new ApiError(
+      httpStatus.FORBIDDEN,
+      "Only verified customers who received this product can review it."
+    );
+  }
+
+  return productModel.createReview(
+    parsedProductId,
+    user.id,
+    parsedRating,
+    review.trim()
+  );
+};
+
 /**
  * Get all product categories
  */

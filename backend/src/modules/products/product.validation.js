@@ -25,3 +25,19 @@ export const getProductById = {
     id: Joi.number().integer().required(),
   }),
 };
+
+export const getProductReviews = {
+  params: Joi.object().keys({
+    id: Joi.number().integer().positive().required(),
+  }),
+};
+
+export const submitProductReview = {
+  params: Joi.object().keys({
+    id: Joi.number().integer().positive().required(),
+  }),
+  body: Joi.object().keys({
+    rating: Joi.number().integer().min(1).max(5).required(),
+    review: Joi.string().trim().min(10).max(2000).required(),
+  }),
+};

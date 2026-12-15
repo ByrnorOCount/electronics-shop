@@ -67,3 +67,31 @@ export const getProductCategories = async (req, res, next) => {
     next(error);
   }
 };
+
+export const getProductReviews = async (req, res, next) => {
+  try {
+    const result = await productService.getProductReviews(
+      req.params.id,
+      req.user || null
+    );
+    res.status(httpStatus.OK).json(new ApiResponse(httpStatus.OK, result));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const submitProductReview = async (req, res, next) => {
+  try {
+    const review = await productService.submitProductReview(
+      req.params.id,
+      req.user,
+      req.body.rating,
+      req.body.review
+    );
+    res
+      .status(httpStatus.CREATED)
+      .json(new ApiResponse(httpStatus.CREATED, review, "Review submitted."));
+  } catch (error) {
+    next(error);
+  }
+};

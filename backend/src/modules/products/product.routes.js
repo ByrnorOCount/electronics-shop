@@ -6,6 +6,14 @@ import {
 } from "./product.controller.js";
 import validate from "../../core/middlewares/validation.middleware.js";
 import * as productValidation from "./product.validation.js";
+import {
+  authenticate,
+  isAuthenticated,
+} from "../../core/middlewares/auth.middleware.js";
+import {
+  getProductReviews,
+  submitProductReview,
+} from "./product.controller.js";
 
 const router = Router();
 
@@ -17,5 +25,20 @@ router.get("/categories", getProductCategories);
 
 // GET /api/products/:id - Get a single product by ID
 router.get("/:id", validate(productValidation.getProductById), getProductById);
+
+router.get(
+  "/:id/reviews",
+  authenticate,
+  validate(productValidation.getProductReviews),
+  getProductReviews
+);
+
+router.post(
+  "/:id/reviews",
+  authenticate,
+  isAuthenticated,
+  validate(productValidation.submitProductReview),
+  submitProductReview
+);
 
 export default router;
