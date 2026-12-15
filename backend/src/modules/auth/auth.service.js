@@ -111,6 +111,19 @@ const createSocialLinkState = async (userId, provider) => {
   );
 };
 
+const createSocialLoginState = async (provider) => {
+  if (!["google", "facebook"].includes(provider)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Unsupported social provider.");
+  }
+  const nonce = crypto.randomBytes(32).toString("hex");
+  await authModel.createOAuthLoginState(provider, nonce);
+  return jwt.sign(
+    { purpose: "social-login", provider, nonce },
+    env.JWT_SECRET,
+    { expiresIn: "10m" }
+  );
+};
+
 export {
   register,
   login,
@@ -118,4 +131,5 @@ export {
   getSocialAccounts,
   unlinkSocialAccount,
   createSocialLinkState,
+  createSocialLoginState,
 };

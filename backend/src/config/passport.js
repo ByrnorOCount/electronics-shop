@@ -7,12 +7,18 @@ import logger from "./logger.js";
 import jwt from "jsonwebtoken";
 import * as authModel from "../modules/auth/auth.model.js";
 
-const providerEmailVerified = (provider, profile) => {
+export const providerEmailVerified = (provider, profile) => {
   if (provider === "google") {
-    return profile._json?.email_verified === true;
+    return (
+      profile._json?.email_verified === true ||
+      profile.emails?.[0]?.verified === true
+    );
   }
   if (provider === "facebook") {
-    return profile._json?.verified === true;
+    return (
+      profile._json?.verified === true ||
+      profile.emails?.[0]?.verified === true
+    );
   }
   return false;
 };
@@ -23,7 +29,7 @@ const providerEmailVerified = (provider, profile) => {
  * @param {object} profile - The profile object from Passport.
  * @param {function} done - The Passport done callback.
  */
-const findOrCreateUserImpl = async (provider, profile, done) => {
+export const findOrCreateUser = async (provider, profile, done) => {
   logger.debug(`[Passport] Received profile from ${provider}`, {
     provider: provider,
     id: profile.id,
@@ -33,14 +39,6 @@ const findOrCreateUserImpl = async (provider, profile, done) => {
   let email =
     profile.emails && profile.emails[0] ? profile.emails[0].value : null;
   const providerId = profile.id;
-  let isPlaceholderEmail = false;
-
-  // If Facebook doesn't provide an email, create a unique placeholder email.
-  if (provider === "facebook" && !email) {
-    email = `${providerId}@facebook.placeholder.com`;
-    isPlaceholderEmail = true;
-  }
-
   if (!email) {
     logger.error(`[Passport] '${provider}' did not return an email address.`, {
       profile,
@@ -52,88 +50,30 @@ const findOrCreateUserImpl = async (provider, profile, done) => {
   }
 
   try {
-    const existingIdentity = await authModel.findBySocialAccount(
-      provider,
-      providerId
-    );
-    if (existingIdentity) {
-      logger.info("[Passport] Found existing user by provider identity.", {
-        userId: existingIdentity.id,
-        provider,
-      });
-      return done(null, existingIdentity);
-    }
-
-    // Provider identities are only used for login after the provider returns
-    // a verified email. Existing local accounts require explicit linking.
     if (!providerEmailVerified(provider, profile)) {
       return done(
         new Error("The social provider did not verify this email address."),
         null
       );
     }
-
-    const legacyUser = await db("users")
-      .where({ provider, provider_id: providerId })
-      .first();
-    let user = legacyUser;
-    if (user) {
-      await db("social_accounts")
-        .insert({
-          user_id: user.id,
-          provider,
-          provider_id: providerId,
-        })
-        .onConflict(["provider", "provider_id"])
-        .ignore();
-      logger.info("[Passport] Migrated existing user identity.", {
-        userId: user.id,
-        provider,
-      });
-      return done(null, user);
-    }
-
-    // Do not silently link a provider to an existing email account.
-    if (!isPlaceholderEmail) {
-      let existingUser = await db("users").where({ email }).first();
-      if (existingUser) {
-        const error = new Error(
-          "An account already uses this email. Log in and link the provider from Login & Security."
-        );
-        error.code = "ACCOUNT_LINK_REQUIRED";
-        return done(error, null);
-      }
-    }
-
-    // 3. If no account matches, create a new user.
-    const [newUser] = await db("users")
-      .insert({
-        first_name:
-          profile.name?.givenName ||
-          profile.displayName?.split(" ")[0] ||
-          "User",
-        last_name:
-          profile.name?.familyName ||
-          profile.displayName?.split(" ").slice(1).join(" ") ||
-          ".",
-        email: email,
-        provider: provider,
-        provider_id: providerId,
-        is_verified: true,
-      })
-      .returning("*");
-
-    await db("social_accounts").insert({
-      user_id: newUser.id,
+    const user = await authModel.findOrCreateSocialUser({
       provider,
-      provider_id: providerId,
+      providerId,
+      email,
+      firstName:
+        profile.name?.givenName ||
+        profile.displayName?.split(" ")[0] ||
+        "User",
+      lastName:
+        profile.name?.familyName ||
+        profile.displayName?.split(" ").slice(1).join(" ") ||
+        ".",
     });
-
-    logger.info(`[Passport] Created new user from social login.`, {
-      userId: newUser.id,
+    logger.info("[Passport] Resolved social login user.", {
+      userId: user.id,
       provider,
     });
-    return done(null, newUser);
+    return done(null, user);
   } catch (error) {
     logger.error(`Error in Passport ${provider} Strategy:`, error);
     return done(error, null);
@@ -152,9 +92,15 @@ export const useGoogleStrategy = () => {
         clientSecret: env.GOOGLE_CLIENT_SECRET,
         callbackURL: `${env.BACKEND_URL}/api/auth/google/callback`,
         proxy: true,
+        passReqToCallback: true,
       },
-      (accessToken, refreshToken, profile, done) => {
-        findOrCreateUser("google", profile, done);
+      async (req, accessToken, refreshToken, profile, done) => {
+        try {
+          await consumeLoginState(req, "google");
+          await findOrCreateUser("google", profile, done);
+        } catch (error) {
+          done(error, null);
+        }
       }
     )
   );
@@ -173,12 +119,49 @@ export const useFacebookStrategy = () => {
         callbackURL: `${env.BACKEND_URL}/api/auth/facebook/callback`,
         proxy: true,
         profileFields: ["id", "emails", "name"],
+        passReqToCallback: true,
       },
-      (accessToken, refreshToken, profile, done) => {
-        findOrCreateUser("facebook", profile, done);
+      async (req, accessToken, refreshToken, profile, done) => {
+        try {
+          await consumeLoginState(req, "facebook");
+          await findOrCreateUser("facebook", profile, done);
+        } catch (error) {
+          done(error, null);
+        }
       }
     )
   );
+};
+
+export const consumeLoginState = async (req, provider) => {
+  const state = req.query?.state;
+  const stateCookie = req.cookies?.oauth_login_state;
+  if (!stateCookie || stateCookie !== state) {
+    throw new Error("OAuth state cookie mismatch.");
+  }
+  if (!state) throw new Error("Missing OAuth state.");
+
+  let payload;
+  try {
+    payload = jwt.verify(state, env.JWT_SECRET);
+  } catch {
+    throw new Error("OAuth state is invalid or expired.");
+  }
+  if (
+    payload.purpose !== "social-login" ||
+    payload.provider !== provider ||
+    !payload.nonce
+  ) {
+    throw new Error("OAuth state does not match this provider.");
+  }
+
+  const consumed = await authModel.consumeOAuthLoginState(
+    provider,
+    payload.nonce
+  );
+  if (!consumed) {
+    throw new Error("OAuth state is invalid, expired, or already used.");
+  }
 };
 
 const linkSocialUser = async (req, provider, profile, done) => {
@@ -191,6 +174,10 @@ const linkSocialUser = async (req, provider, profile, done) => {
     }
 
     const state = req.query?.state;
+    const stateCookie = req.cookies?.oauth_link_state;
+    if (!stateCookie || stateCookie !== state) {
+      return done(new Error("OAuth link state cookie mismatch."), null);
+    }
     if (!state) return done(new Error("Missing social link state."), null);
 
     let payload;
@@ -267,4 +254,11 @@ export const useFacebookLinkStrategy = () => {
       }
     )
   );
+};
+
+export const initializePassport = () => {
+  useGoogleStrategy();
+  useFacebookStrategy();
+  useGoogleLinkStrategy();
+  useFacebookLinkStrategy();
 };

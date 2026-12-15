@@ -1,12 +1,6 @@
 import express from "express";
 import passport from "passport";
 import {
-  useGoogleStrategy,
-  useFacebookStrategy,
-  useGoogleLinkStrategy,
-  useFacebookLinkStrategy,
-} from "../../config/passport.js";
-import {
   register,
   login,
   socialAuthCallback,
@@ -35,13 +29,23 @@ router.post("/logout", logout);
 
 // --- Social Login Routes ---
 
-// Google OAuth - Initialize strategy just-in-time
-router.get("/google", (req, res, next) => {
-  useGoogleStrategy();
-  passport.authenticate("google", {
-    scope: ["profile", "email"],
-    session: false,
-  })(req, res, next);
+router.get("/google", async (req, res, next) => {
+  try {
+    const state = await authService.createSocialLoginState("google");
+    res.cookie("oauth_login_state", state, {
+      httpOnly: true,
+      secure: env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 10 * 60 * 1000,
+    });
+    passport.authenticate("google", {
+      scope: ["profile", "email"],
+      state,
+      session: false,
+    })(req, res, next);
+  } catch (error) {
+    next(error);
+  }
 });
 
 /**
@@ -57,10 +61,23 @@ router.get(
   socialAuthCallback // Use the new controller function
 );
 
-// Facebook OAuth - Initialize strategy just-in-time
-router.get("/facebook", (req, res, next) => {
-  useFacebookStrategy();
-  passport.authenticate("facebook", { session: false })(req, res, next);
+router.get("/facebook", async (req, res, next) => {
+  try {
+    const state = await authService.createSocialLoginState("facebook");
+    res.cookie("oauth_login_state", state, {
+      httpOnly: true,
+      secure: env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 10 * 60 * 1000,
+    });
+    passport.authenticate("facebook", {
+      state,
+      scope: ["email"],
+      session: false,
+    })(req, res, next);
+  } catch (error) {
+    next(error);
+  }
 });
 
 /**
@@ -96,8 +113,13 @@ router.get(
   isAuthenticated,
   async (req, res, next) => {
     try {
-    useGoogleLinkStrategy();
     const state = await authService.createSocialLinkState(req.user.id, "google");
+    res.cookie("oauth_link_state", state, {
+      httpOnly: true,
+      secure: env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 10 * 60 * 1000,
+    });
     passport.authenticate("google-link", {
       scope: ["profile", "email"],
       state,
@@ -124,8 +146,13 @@ router.get(
   isAuthenticated,
   async (req, res, next) => {
     try {
-    useFacebookLinkStrategy();
     const state = await authService.createSocialLinkState(req.user.id, "facebook");
+    res.cookie("oauth_link_state", state, {
+      httpOnly: true,
+      secure: env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 10 * 60 * 1000,
+    });
     passport.authenticate("facebook-link", {
       scope: ["email"],
       state,

@@ -11,9 +11,10 @@ import apiRouter from "./routes.js"; // Main router for all standard API endpoin
 import { webhookRouter } from "./modules/orders/order.routes.js"; // Special router for Stripe webhook
 import { errorHandler, notFound } from "./core/middlewares/error.middleware.js";
 import { csrfProtection } from "./core/middlewares/csrf.middleware.js";
-import "./config/passport.js";
+import { initializePassport } from "./config/passport.js";
 import env from "./config/env.js";
 
+initializePassport();
 const app = express();
 
 // Middleware
