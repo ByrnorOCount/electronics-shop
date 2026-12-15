@@ -378,10 +378,10 @@ This section lists tasks for future development cycles, based on the expanded re
 
 ### **Product Discovery & Engagement**
 
-- [ ] **Customer Reviews & Ratings:**
-  - [ ] Allow verified customers to submit product ratings and written reviews.
-  - [ ] Display ratings and reviews on product detail pages.
-  - [ ] Prevent customers from reviewing products they have not purchased.
+- [x] **Customer Reviews & Ratings:**
+  - [x] Allow verified customers to submit product ratings and written reviews.
+  - [x] Display ratings and reviews on product detail pages.
+  - [x] Prevent customers from reviewing products they have not purchased.
 - [ ] **Advanced Recommendations:**
   - [ ] Use browsing and purchase history to personalize product suggestions.
   - [ ] Display recommended products in relevant storefront and account pages.

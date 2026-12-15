@@ -6,6 +6,10 @@ vi.mock("../../src/modules/products/product.model.js", () => ({
   findById: vi.fn(),
   findCategoryByName: vi.fn(),
   findAllCategories: vi.fn(),
+  findReviewsByProductId: vi.fn(),
+  findReviewByUserAndProduct: vi.fn(),
+  hasDeliveredPurchase: vi.fn(),
+  createReview: vi.fn(),
 }));
 
 import * as productModel from "../../src/modules/products/product.model.js";
@@ -70,6 +74,95 @@ describe("product service", () => {
 
     await expect(productService.getProductById("42")).rejects.toMatchObject({
       statusCode: 404,
+    });
+  });
+
+  it("rejects review submission when the user has not purchased the product", async () => {
+    productModel.findById.mockResolvedValue({ id: 42, name: "Test Product" });
+    productModel.findReviewByUserAndProduct.mockResolvedValue(undefined);
+    productModel.hasDeliveredPurchase.mockResolvedValue(false);
+
+    await expect(
+      productService.submitProductReview(
+        42,
+        { id: 7, role: "customer", is_verified: true },
+        5,
+        "This product performed very well."
+      )
+    ).rejects.toMatchObject({ statusCode: 403 });
+    expect(productModel.createReview).not.toHaveBeenCalled();
+  });
+
+  it("rejects duplicate reviews and unverified customer reviews", async () => {
+    productModel.findById.mockResolvedValue({ id: 42, name: "Test Product" });
+    productModel.findReviewByUserAndProduct.mockResolvedValue({ id: 9 });
+
+    await expect(
+      productService.submitProductReview(
+        42,
+        { id: 7, role: "customer", is_verified: true },
+        4,
+        "A useful and reliable product."
+      )
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    await expect(
+      productService.submitProductReview(
+        42,
+        { id: 8, role: "customer", is_verified: false },
+        4,
+        "A useful and reliable product."
+      )
+    ).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it("creates a review for a verified delivered purchase", async () => {
+    productModel.findById.mockResolvedValue({ id: 42, name: "Test Product" });
+    productModel.findReviewByUserAndProduct.mockResolvedValue(undefined);
+    productModel.hasDeliveredPurchase.mockResolvedValue(true);
+    productModel.createReview.mockResolvedValue({
+      id: 10,
+      product_id: 42,
+      user_id: 7,
+      rating: 5,
+      review: "Excellent product.",
+    });
+
+    await expect(
+      productService.submitProductReview(
+        42,
+        { id: 7, role: "customer", is_verified: true },
+        5,
+        "Excellent product."
+      )
+    ).resolves.toMatchObject({ id: 10, rating: 5 });
+    expect(productModel.createReview).toHaveBeenCalledWith(
+      42,
+      7,
+      5,
+      "Excellent product."
+    );
+  });
+
+  it("returns review averages and eligible review state", async () => {
+    productModel.findById.mockResolvedValue({ id: 42, name: "Test Product" });
+    productModel.findReviewsByProductId.mockResolvedValue([
+      { id: 1, rating: 5 },
+      { id: 2, rating: 3 },
+    ]);
+    productModel.findReviewByUserAndProduct.mockResolvedValue(undefined);
+    productModel.hasDeliveredPurchase.mockResolvedValue(true);
+
+    await expect(
+      productService.getProductReviews(
+        42,
+        { id: 7, role: "customer", is_verified: true }
+      )
+    ).resolves.toMatchObject({
+      averageRating: 4,
+      reviewCount: 2,
+      canReview: true,
+      reviewReason: null,
     });
   });
 });
