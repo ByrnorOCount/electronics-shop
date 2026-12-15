@@ -70,6 +70,22 @@ Install the Playwright Chromium browser once before running browser tests:
 npx playwright install chromium
 ```
 
+The Playwright suite starts an isolated backend on port 3002 and the frontend preview
+on port 4173. Before running it locally, prepare and seed the test database:
+
+```powershell
+$env:NODE_ENV = "test"
+node ./backend/tests/prepare-test-database.js
+npm run seed --workspace=backend
+```
+
+The seeded customer, staff, and admin accounts are:
+
+- Customer: `john.doe@example.com`
+- Staff: `staff@example.com`
+- Admin: `admin@example.com`
+- Password for all accounts: `Password123!`
+
 GitHub Actions runs PostgreSQL-backed backend tests and the frontend build, component
 tests, and Playwright smoke suite on pushes and pull requests. Repository branch protection
 should require the `Backend Tests / test` and `Frontend Tests / test` checks. See

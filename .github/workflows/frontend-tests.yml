@@ -12,8 +12,41 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: electronics_shop
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
     env:
-      VITE_API_BASE_URL: http://localhost:3001/api
+      VITE_API_BASE_URL: http://127.0.0.1:3002/api
+      NODE_ENV: test
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_DATABASE: electronics_shop_test
+      PORT: 3002
+      BACKEND_URL: http://127.0.0.1:3002
+      FRONTEND_URL: http://127.0.0.1:4173
+      JWT_SECRET: ci-playwright-jwt-secret
+      JWT_EXPIRES_IN: 24h
+      STRIPE_SECRET_KEY: sk_test_ci
+      STRIPE_WEBHOOK_SECRET: whsec_ci
+      GOOGLE_CLIENT_ID: ci-google-client
+      GOOGLE_CLIENT_SECRET: ci-google-secret
+      FACEBOOK_APP_ID: ci-facebook-app
+      FACEBOOK_APP_SECRET: ci-facebook-secret
+      SHIPPING_PROVIDER: local
 
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +57,8 @@ jobs:
       - run: npm ci
       - run: npm test --workspace=frontend
       - run: npm run build --workspace=frontend
+      - run: node ./backend/tests/prepare-test-database.js
+      - run: npm run seed --workspace=backend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - run: npm run test:e2e --workspace=frontend

@@ -85,8 +85,11 @@ const LoginPage = () => {
         {/* Original EMAIL/PASS login form */}
         <form onSubmit={handleSubmit}>
           <div className="mb-4">
-            <label className="block text-gray-700">Email</label>
+            <label htmlFor="login-email" className="block text-gray-700">
+              Email
+            </label>
             <input
+                id="login-email"
               type="email"
               name="email"
               onChange={handleChange}
@@ -96,8 +99,11 @@ const LoginPage = () => {
             />
           </div>
           <div className="mb-6">
-            <label className="block text-gray-700">Password</label>
+            <label htmlFor="login-password" className="block text-gray-700">
+              Password
+            </label>
             <input
+              id="login-password"
               type="password"
               name="password"
               onChange={handleChange}
