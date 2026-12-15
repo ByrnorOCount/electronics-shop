@@ -87,6 +87,126 @@ export const findOrdersByUserIdWithItems = async (userId) => {
 };
 
 /**
+ * Adds all available items from a previous order to the user's cart.
+ * Product rows and cart rows are locked so concurrent cart mutations and
+ * live stock limits are respected.
+ */
+export const reorderItemsInTransaction = (userId, orderId) => {
+  return db.transaction(async (trx) => {
+    const order = await trx("orders")
+      .where({ id: orderId, user_id: userId })
+      .forUpdate()
+      .first();
+
+    if (!order) {
+      throw new ApiError(
+        httpStatus.NOT_FOUND,
+        "Order not found or you do not have permission to reorder it."
+      );
+    }
+
+    const orderItems = await trx("order_items")
+      .leftJoin("products", "order_items.product_id", "products.id")
+      .where("order_items.order_id", orderId)
+      .select(
+        "order_items.product_id",
+        "order_items.quantity",
+        "products.name",
+        "products.image_url",
+        "products.stock"
+      );
+
+    if (orderItems.length === 0) {
+      return { addedItems: [], unavailableItems: [], cartItems: [] };
+    }
+
+    const aggregatedItems = new Map();
+    for (const item of orderItems) {
+      const quantity = Number(item.quantity) || 0;
+      if (quantity <= 0) continue;
+      const existing = aggregatedItems.get(item.product_id);
+      aggregatedItems.set(item.product_id, {
+        productId: item.product_id,
+        name: existing?.name || item.name || `Product #${item.product_id}`,
+        quantity: (existing?.quantity || 0) + quantity,
+      });
+    }
+
+    const productIds = [...aggregatedItems.keys()];
+    const products = await productModel.findByIdsForUpdate(productIds, trx);
+    const productMap = new Map(products.map((product) => [product.id, product]));
+
+    const existingCartItems = await trx("cart_items")
+      .where({ user_id: userId })
+      .forUpdate();
+    const cartMap = new Map(
+      existingCartItems.map((item) => [item.product_id, item])
+    );
+
+    const addedItems = [];
+    const unavailableItems = [];
+
+    for (const item of aggregatedItems.values()) {
+      const product = productMap.get(item.productId);
+      const availableQuantity = product?.stock ?? 0;
+      const existingCartItem = cartMap.get(item.productId);
+      const existingQuantity = existingCartItem?.quantity || 0;
+      const remainingCapacity = Math.max(0, availableQuantity - existingQuantity);
+      const quantityToAdd = Math.min(item.quantity, remainingCapacity);
+
+      if (!product || quantityToAdd <= 0) {
+        unavailableItems.push({
+          productId: item.productId,
+          name: item.name,
+          requestedQuantity: item.quantity,
+          availableQuantity,
+          status: availableQuantity <= 0 ? "out_of_stock" : "insufficient_stock",
+        });
+        continue;
+      }
+
+      let cartItem;
+      if (existingCartItem) {
+        const finalQuantity = existingQuantity + quantityToAdd;
+        [cartItem] = await trx("cart_items")
+          .where({ id: existingCartItem.id, user_id: userId })
+          .update({ quantity: finalQuantity, updated_at: trx.fn.now() })
+          .returning("*");
+        existingCartItem.quantity = finalQuantity;
+      } else {
+        [cartItem] = await trx("cart_items")
+          .insert({
+            user_id: userId,
+            product_id: item.productId,
+            quantity: quantityToAdd,
+          })
+          .returning("*");
+        cartMap.set(item.productId, cartItem);
+      }
+
+      addedItems.push({
+        productId: item.productId,
+        name: item.name,
+        quantity: quantityToAdd,
+      });
+
+      if (quantityToAdd < item.quantity) {
+        unavailableItems.push({
+          productId: item.productId,
+          name: item.name,
+          requestedQuantity: item.quantity,
+          availableQuantity,
+          status: "insufficient_stock",
+        });
+      }
+    }
+
+    const cartItems = await cartModel.findByUserId(userId, trx);
+    return { addedItems, unavailableItems, cartItems };
+  });
+};
+
+/**
  * Clears the OTP fields for a user after successful use.
  * @param {number} userId - The ID of the user.
  */

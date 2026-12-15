@@ -3,6 +3,7 @@ import {
   createOrder,
   getOrderBySessionId,
   getOrders,
+  reorderOrder,
   generateCheckoutOtp,
   createPaymentSession,
   preflightCheckout,
@@ -36,6 +37,11 @@ orderRouter
   .get(getOrders);
 
 orderRouter.get("/by-session/:sessionId", getOrderBySessionId);
+orderRouter.post(
+  "/:orderId/reorder",
+  validate(orderValidation.reorder),
+  reorderOrder
+);
 
 orderRouter.post("/generate-otp", generateCheckoutOtp);
 orderRouter.post(

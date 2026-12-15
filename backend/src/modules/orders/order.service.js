@@ -487,6 +487,10 @@ export const getOrdersForUser = (userId) => {
   return orderModel.findOrdersByUserIdWithItems(userId);
 };
 
+export const reorderItems = (userId, orderId) => {
+  return orderModel.reorderItemsInTransaction(userId, orderId);
+};
+
 export const preflightCheckout = async (userId) => {
   const preflight = await orderModel.preflightCartInTransaction(userId);
   if (preflight.cartItems.length === 0) {

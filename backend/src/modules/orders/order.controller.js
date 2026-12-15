@@ -111,6 +111,31 @@ export const getOrders = async (req, res, next) => {
 };
 
 /**
+ * Add available items from a previous order to the user's cart.
+ * @route POST /api/orders/:orderId/reorder
+ * @access Private
+ */
+export const reorderOrder = async (req, res, next) => {
+  try {
+    const result = await orderService.reorderItems(
+      req.user.id,
+      Number(req.params.orderId)
+    );
+    res
+      .status(httpStatus.OK)
+      .json(
+        new ApiResponse(
+          httpStatus.OK,
+          result,
+          "Available items from the order were added to your cart."
+        )
+      );
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Get an order by its Stripe session ID.
  * @route GET /api/orders/by-session/:sessionId
  * @access Private

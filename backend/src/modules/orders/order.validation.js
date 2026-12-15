@@ -44,3 +44,9 @@ export const preflight = {
 export const getOrders = {
   // No validation needed for this route
 };
+
+export const reorder = {
+  params: Joi.object({
+    orderId: Joi.number().integer().positive().required(),
+  }),
+};
