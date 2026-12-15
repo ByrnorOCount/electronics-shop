@@ -76,7 +76,11 @@ export const getAllProducts = {
 
 export const getAllOrders = {
   query: Joi.object().keys({
-    status: Joi.string(),
+    status: Joi.string()
+      .valid("Pending", "Processing", "Shipped", "Delivered", "Cancelled")
+      .insensitive(),
+    dateFrom: Joi.string().isoDate(),
+    dateTo: Joi.string().isoDate(),
     sortBy: Joi.string(),
     limit: Joi.number().integer(),
     page: Joi.number().integer(),
