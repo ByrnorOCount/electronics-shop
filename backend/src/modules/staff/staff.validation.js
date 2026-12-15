@@ -42,7 +42,9 @@ export const updateOrderStatus = {
     id: Joi.number().integer().required(),
   }),
   body: Joi.object().keys({
-    status: Joi.string().required(),
+    status: Joi.string()
+      .valid("Pending", "Processing", "Shipped", "Delivered", "Cancelled")
+      .required(),
   }),
 };
 

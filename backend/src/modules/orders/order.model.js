@@ -55,9 +55,15 @@ export const findOrderByIdWithItems = async (orderId) => {
     .where("order_items.order_id", orderId)
     .select("order_items.*", "products.name", "products.image_url");
 
+  const statusHistory = await db("order_status_history")
+    .where({ order_id: orderId })
+    .orderBy("created_at", "asc")
+    .orderBy("id", "asc");
+
   return {
     ...order,
     items,
+    statusHistory,
   };
 };
 /**
@@ -80,9 +86,17 @@ export const findOrdersByUserIdWithItems = async (userId) => {
     .whereIn("order_items.order_id", orderIds)
     .select("order_items.*", "products.name", "products.image_url");
 
+  const statusHistory = await db("order_status_history")
+    .whereIn("order_id", orderIds)
+    .orderBy("created_at", "asc")
+    .orderBy("id", "asc");
+
   return orders.map((order) => ({
     ...order,
     items: items.filter((item) => item.order_id === order.id),
+    statusHistory: statusHistory.filter(
+      (entry) => entry.order_id === order.id
+    ),
   }));
 };
 

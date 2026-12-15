@@ -105,11 +105,28 @@ export const findOrderById = (orderId) => {
  * @returns {Promise<object|undefined>} The updated order object or undefined if not found.
  */
 export const updateOrderStatus = async (orderId, status) => {
-  const [updatedOrder] = await db("orders")
-    .where({ id: orderId })
-    .update({ status })
-    .returning("*");
-  return updatedOrder;
+  return db.transaction(async (trx) => {
+    const existingOrder = await trx("orders").where({ id: orderId }).first();
+    if (!existingOrder) return undefined;
+
+    if (existingOrder.status === status) {
+      return existingOrder;
+    }
+
+    const [updatedOrder] = await trx("orders")
+      .where({ id: orderId })
+      .update({ status, updated_at: trx.fn.now() })
+      .returning("*");
+
+    if (updatedOrder) {
+      await trx("order_status_history").insert({
+        order_id: orderId,
+        status,
+      });
+    }
+
+    return updatedOrder;
+  });
 };
 
 /**

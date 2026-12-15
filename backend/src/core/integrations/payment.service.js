@@ -99,6 +99,11 @@ export const createOrderFromCart = async (
     })
     .returning("*");
 
+  await trx("order_status_history").insert({
+    order_id: order.id,
+    status: "Pending",
+  });
+
   // 2. Create order items.
   const orderItemsToInsert = cartItems.map((item) => ({
     order_id: order.id,
