@@ -40,6 +40,8 @@ paths:
   # Products
   /products: { $ref: "./paths/products.yaml#/products" } # No slash in key, no escape needed
   "/products/{id}": { $ref: "./paths/products.yaml#/products~1{id}" } # Escaped '/' as '~1'
+  "/products/{id}/reviews":
+    { $ref: "./paths/products.yaml#/products~1{id}~1reviews" }
   # Users & Auth
   /users/register: { $ref: "./paths/users.yaml#/users~1register" }
   /users/login: { $ref: "./paths/users.yaml#/users~1login" }

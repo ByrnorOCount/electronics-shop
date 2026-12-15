@@ -53,11 +53,26 @@ const getProductCategories = async () => {
   return response.data.data;
 };
 
+const getProductReviews = async (productId) => {
+  const response = await api.get(`/products/${productId}/reviews`);
+  return response.data.data;
+};
+
+const submitProductReview = async (productId, rating, review) => {
+  const response = await api.post(`/products/${productId}/reviews`, {
+    rating,
+    review,
+  });
+  return response.data.data;
+};
+
 const productService = {
   getProducts,
   getProductById,
   getFeaturedProducts,
   getProductCategories,
+  getProductReviews,
+  submitProductReview,
 };
 
 export default productService;

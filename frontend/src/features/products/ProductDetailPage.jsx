@@ -26,6 +26,16 @@ const formatSpecificationValue = (value) => {
 const ProductDetailPage = () => {
   const { id } = useParams();
   const [recentlyViewedProducts, setRecentlyViewedProducts] = useState([]);
+  const [reviewData, setReviewData] = useState({
+    reviews: [],
+    averageRating: 0,
+    reviewCount: 0,
+    canReview: false,
+    reviewReason: "Sign in to write a review.",
+  });
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const {
     data: product,
     isLoading,
@@ -113,6 +123,32 @@ const ProductDetailPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]); // Rerun when the product ID in the URL changes
 
+  useEffect(() => {
+    if (!id) return;
+
+    let isCurrentPage = true;
+    productService
+      .getProductReviews(id)
+      .then((data) => {
+        if (isCurrentPage) setReviewData(data);
+      })
+      .catch(() => {
+        if (isCurrentPage) {
+          setReviewData({
+            reviews: [],
+            averageRating: 0,
+            reviewCount: 0,
+            canReview: false,
+            reviewReason: "Reviews are unavailable.",
+          });
+        }
+      });
+
+    return () => {
+      isCurrentPage = false;
+    };
+  }, [id]);
+
   const { token } = useAppSelector((state) => state.auth);
   const wishlistItems = useAppSelector((state) => state.wishlist.items);
   // Safely check if the product is wishlisted, even if product is not yet loaded.
@@ -144,6 +180,34 @@ const ProductDetailPage = () => {
     } else {
       // The hook handles adding the full product object
       addToWishlist(product);
+    }
+  };
+
+  const handleReviewSubmit = async (event) => {
+    event.preventDefault();
+    if (!token) {
+      navigate("/login", { state: { from: `/products/${product.id}` } });
+      return;
+    }
+
+    setIsSubmittingReview(true);
+    try {
+      await productService.submitProductReview(
+        product.id,
+        reviewRating,
+        reviewText
+      );
+      toast.success("Review submitted.");
+      setReviewText("");
+      setReviewRating(5);
+      const updated = await productService.getProductReviews(product.id);
+      setReviewData(updated);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Could not submit your review."
+      );
+    } finally {
+      setIsSubmittingReview(false);
     }
   };
 
@@ -277,6 +341,115 @@ const ProductDetailPage = () => {
           </div>
         </div>
       </div>
+
+      <section className="mt-10" aria-labelledby="product-reviews-heading">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="product-reviews-heading" className="text-2xl font-bold">
+              Ratings & reviews
+            </h2>
+            <p className="mt-1 text-gray-600">
+              {reviewData.reviewCount === 0
+                ? "No verified purchases have reviewed this product yet."
+                : `${reviewData.averageRating.toFixed(1)} out of 5 from ${reviewData.reviewCount} review${reviewData.reviewCount === 1 ? "" : "s"}`}
+            </p>
+          </div>
+          {reviewData.reviewCount > 0 && (
+            <span
+              className="text-lg font-semibold text-amber-600"
+              aria-label={`${reviewData.averageRating.toFixed(1)} out of 5 stars`}
+            >
+              {"★".repeat(Math.round(reviewData.averageRating))}
+              <span className="text-gray-300">
+                {"★".repeat(5 - Math.round(reviewData.averageRating))}
+              </span>
+            </span>
+          )}
+        </div>
+
+        {reviewData.canReview ? (
+          <form
+            onSubmit={handleReviewSubmit}
+            className="mb-8 rounded-lg border border-gray-200 bg-white p-5"
+          >
+            <h3 className="mb-3 font-semibold">Write a review</h3>
+            <label className="mb-3 block text-sm font-medium text-gray-700">
+              Rating
+              <select
+                value={reviewRating}
+                onChange={(event) => setReviewRating(Number(event.target.value))}
+                className="ml-3 rounded border border-gray-300 px-3 py-2"
+              >
+                {[5, 4, 3, 2, 1].map((rating) => (
+                  <option key={rating} value={rating}>
+                    {rating} star{rating === 1 ? "" : "s"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <textarea
+              rows="4"
+              value={reviewText}
+              onChange={(event) => setReviewText(event.target.value)}
+              minLength={10}
+              maxLength={2000}
+              required
+              className="w-full rounded-md border border-gray-300 px-3 py-2"
+              placeholder="Share how this product performed..."
+            />
+            <button
+              type="submit"
+              disabled={isSubmittingReview}
+              className="mt-3 rounded bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {isSubmittingReview ? "Submitting..." : "Submit review"}
+            </button>
+          </form>
+        ) : (
+          reviewData.reviewReason && (
+            <p className="mb-8 rounded-md bg-gray-50 p-4 text-sm text-gray-600">
+              {reviewData.reviewReason}
+            </p>
+          )
+        )}
+
+        {reviewData.reviews.length > 0 && (
+          <div className="space-y-4">
+            {reviewData.reviews.map((review) => (
+              <article
+                key={review.id}
+                className="rounded-lg border border-gray-200 bg-white p-5"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-semibold text-gray-900">
+                      {review.first_name} {review.last_name}
+                    </p>
+                    <p
+                      className="text-sm text-amber-600"
+                      aria-label={`${review.rating} out of 5 stars`}
+                    >
+                      {"★".repeat(review.rating)}
+                      <span className="text-gray-300">
+                        {"★".repeat(5 - review.rating)}
+                      </span>
+                    </p>
+                  </div>
+                  <time
+                    className="text-xs text-gray-500"
+                    dateTime={review.created_at}
+                  >
+                    {new Date(review.created_at).toLocaleDateString()}
+                  </time>
+                </div>
+                <p className="mt-3 whitespace-pre-wrap text-gray-700">
+                  {review.review}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       {specificationEntries.length > 0 && (
         <section

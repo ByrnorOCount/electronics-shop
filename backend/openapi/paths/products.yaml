@@ -76,3 +76,59 @@
           application/json:
             schema:
               $ref: "../components/schemas.yaml#/Error"
+
+"products/{id}/reviews":
+  get:
+    summary: Get product reviews
+    description: Returns public reviews, rating summary, and whether the authenticated customer can review this product.
+    operationId: getProductReviews
+    tags:
+      - Products
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    responses:
+      "200":
+        description: Product reviews and rating summary.
+      "404":
+        description: Product not found.
+  post:
+    summary: Submit a product review
+    description: Allows one review only from a verified customer who has received the product.
+    operationId: submitProductReview
+    tags:
+      - Products
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [rating, review]
+            properties:
+              rating:
+                type: integer
+                minimum: 1
+                maximum: 5
+              review:
+                type: string
+                minLength: 10
+                maxLength: 2000
+    responses:
+      "201":
+        description: Review submitted.
+      "403":
+        description: Customer is unverified or has not purchased the product.
+      "409":
+        description: Customer already reviewed this product.
