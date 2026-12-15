@@ -4,6 +4,9 @@ import { useForm } from "react-hook-form";
 import Icon from "../../components/ui/Icon";
 import Spinner from "../../components/ui/Spinner";
 import { useUserActions } from "./useUserActions";
+import api from "../../api/axios";
+import { authService } from "../../api";
+import toast from "react-hot-toast";
 
 export default function SettingsPage() {
   const dispatch = useAppDispatch();
@@ -37,6 +40,41 @@ export default function SettingsPage() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [socialAccounts, setSocialAccounts] = useState([]);
+  const [socialAccountsLoading, setSocialAccountsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    authService
+      .getSocialAccounts()
+      .then((accounts) => {
+        if (active) setSocialAccounts(accounts);
+      })
+      .catch(() => {
+        if (active) setSocialAccounts([]);
+      })
+      .finally(() => {
+        if (active) setSocialAccountsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleUnlinkSocialAccount = async (provider) => {
+    try {
+      await authService.unlinkSocialAccount(provider);
+      setSocialAccounts((accounts) =>
+        accounts.filter((account) => account.provider !== provider)
+      );
+      toast.success(`${provider} account unlinked.`);
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          `Could not unlink ${provider}.`
+      );
+    }
+  };
 
   useEffect(() => {
     // When user data is loaded or changed, reset the form with the new default values.
@@ -178,6 +216,60 @@ export default function SettingsPage() {
               </button>
             </div>
           </form>
+
+          <section className="border-b pb-8 mb-8">
+            <h3 className="text-lg font-medium text-gray-900 mb-2">
+              Connected social accounts
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Link a provider only from this authenticated settings page.
+            </p>
+            {socialAccountsLoading ? (
+              <Spinner size={5} />
+            ) : (
+              <div className="space-y-3">
+                {["google", "facebook"].map((provider) => {
+                  const connected = socialAccounts.some(
+                    (account) => account.provider === provider
+                  );
+                  const linkBaseUrl = String(api.defaults.baseURL).replace(
+                    /\/api\/?$/,
+                    ""
+                  );
+
+                  return (
+                    <div
+                      key={provider}
+                      className="flex items-center justify-between rounded-md border px-4 py-3"
+                    >
+                      <span className="font-medium capitalize">{provider}</span>
+                      {connected ? (
+                        <button
+                          type="button"
+                          onClick={() => handleUnlinkSocialAccount(provider)}
+                          className="text-sm font-medium text-red-600 hover:text-red-700"
+                        >
+                          Unlink
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            window.location.assign(
+                              `${linkBaseUrl}/api/auth/${provider}/link`
+                            );
+                          }}
+                          className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
+                        >
+                          Connect
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
           {/* Change Password Form */}
           <form

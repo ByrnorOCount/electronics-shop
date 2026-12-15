@@ -37,11 +37,23 @@ const getMe = async () => {
   return response.data.data;
 };
 
+const getSocialAccounts = async () => {
+  const response = await api.get("/auth/social-accounts");
+  return response.data.data;
+};
+
+const unlinkSocialAccount = async (provider) => {
+  const response = await api.delete(`/auth/social-accounts/${provider}`);
+  return response.data.data;
+};
+
 const authService = {
   register,
   login,
   logout,
   getMe,
+  getSocialAccounts,
+  unlinkSocialAccount,
 };
 
 export default authService;
