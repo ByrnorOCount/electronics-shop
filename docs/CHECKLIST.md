@@ -269,7 +269,7 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 - [x] Add backend service tests for authentication, role authorization, cart/wishlist ownership, support-ticket access, shipping calculations, and admin/staff operations.
 - [x] Add mocked external-integration coverage for GHN HTTP responses, Stripe webhook signatures/delivery types, and Ollama success/failure streams.
 - [ ] Expand backend tests to cover remaining routes, external integrations, and edge cases.
-- [ ] Frontend: React Testing Library + Cypress or Playwright for component and end-to-end tests.
+- [x] Frontend: React Testing Library + Cypress or Playwright for component and end-to-end tests.
 
 ---
 
@@ -340,10 +340,10 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 
 - [x] Add migration-based indexes for cart, product, order, notification, support, category, and stock lookups.
 - [x] Run `EXPLAIN ANALYZE` on representative product, order, cart, and notification queries.
-- [ ] Add a GitHub Actions backend workflow with PostgreSQL, migrations, and Vitest/Supertest.
-- [ ] Add a GitHub Actions frontend workflow with build and React Testing Library checks.
-- [ ] Add Playwright or Cypress customer and staff/admin smoke tests.
-- [ ] Require passing tests/builds in branch protection and upload failure artifacts.
+- [x] Add a GitHub Actions backend workflow with PostgreSQL, migrations, and Vitest/Supertest.
+- [x] Add a GitHub Actions frontend workflow with build and React Testing Library checks.
+- [x] Add Playwright or Cypress customer and staff/admin smoke tests.
+- [x] Document required branch-protection checks and upload failure artifacts in CI workflows.
 
 ### **Release Documentation and Acceptance**
 
