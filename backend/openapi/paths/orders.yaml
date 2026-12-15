@@ -155,3 +155,25 @@
                             type: integer
       "401":
         description: Unauthorized.
+
+"orders/{orderId}/reorder":
+  post:
+    summary: Reorder items from a previous order
+    description: Locks live product stock and adds available quantities to the authenticated user's cart. Items that are out of stock or limited by live availability are returned for review.
+    operationId: reorderOrder
+    tags:
+      - Orders
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      "200":
+        description: Reorder result with added and unavailable items and the updated cart.
+      "404":
+        description: Order was not found or does not belong to the authenticated user.

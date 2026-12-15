@@ -67,6 +67,8 @@ paths:
     { $ref: "./paths/orders.yaml#/orders~1create-payment-session" }
   "/orders/by-session/{sessionId}":
     { $ref: "./paths/orders.yaml#/orders~1by-session~1{sessionId}" }
+  "/orders/{orderId}/reorder":
+    { $ref: "./paths/orders.yaml#/orders~1{orderId}~1reorder" }
   /shipping/provider:
     { $ref: "./paths/shipping.yaml#/shipping~1provider" }
   /shipping/provinces:

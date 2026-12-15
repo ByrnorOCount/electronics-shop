@@ -11,6 +11,7 @@ import db from "../../src/config/db.js";
 import {
   getStripeCheckoutDiagnostics,
   recordStripeWebhookEvent,
+  reorderItemsInTransaction,
   trackStripeCheckoutSession,
   updateStripeWebhookEvent,
 } from "../../src/modules/orders/order.model.js";
@@ -139,6 +140,96 @@ describe("order transactions with PostgreSQL", () => {
     expect(orders).toHaveLength(0);
     expect(remainingStock.stock).toBe(1);
     expect(remainingCartItems).toHaveLength(1);
+  });
+
+  it("reorders available items and reports out-of-stock items", async () => {
+    await db("products").where({ id: productId }).update({ stock: 3 });
+    const [order] = await db("orders")
+      .insert({
+        user_id: userId,
+        total_amount: 51,
+        status: "Delivered",
+        shipping_address: "123 Test Street",
+      })
+      .returning(["id"]);
+    await db("order_items").insert({
+      order_id: order.id,
+      product_id: productId,
+      quantity: 2,
+      price: 25.5,
+    });
+
+    const result = await reorderItemsInTransaction(userId, order.id);
+
+    expect(result.addedItems).toHaveLength(1);
+    expect(result.addedItems[0]).toMatchObject({
+      productId,
+      quantity: 2,
+    });
+    expect(result.unavailableItems).toHaveLength(0);
+    expect(result.cartItems).toHaveLength(1);
+    expect(result.cartItems[0].quantity).toBe(2);
+
+    await db("products").where({ id: productId }).update({ stock: 0 });
+    const unavailableResult = await reorderItemsInTransaction(userId, order.id);
+
+    expect(unavailableResult.addedItems).toHaveLength(0);
+    expect(unavailableResult.unavailableItems).toHaveLength(1);
+    expect(unavailableResult.unavailableItems[0]).toMatchObject({
+      productId,
+      requestedQuantity: 2,
+      availableQuantity: 0,
+      status: "out_of_stock",
+    });
+  });
+
+  it("reorders only remaining stock when the cart already contains some quantity", async () => {
+    await db("products").where({ id: productId }).update({ stock: 3 });
+    await db("cart_items").insert({
+      user_id: userId,
+      product_id: productId,
+      quantity: 2,
+    });
+    const [order] = await db("orders")
+      .insert({
+        user_id: userId,
+        total_amount: 25.5,
+        status: "Delivered",
+        shipping_address: "123 Test Street",
+      })
+      .returning(["id"]);
+    await db("order_items").insert({
+      order_id: order.id,
+      product_id: productId,
+      quantity: 3,
+      price: 25.5,
+    });
+
+    const result = await reorderItemsInTransaction(userId, order.id);
+
+    expect(result.addedItems[0].quantity).toBe(1);
+    expect(result.unavailableItems[0]).toMatchObject({
+      productId,
+      requestedQuantity: 3,
+      availableQuantity: 3,
+      status: "insufficient_stock",
+    });
+    expect(result.cartItems[0].quantity).toBe(3);
+  });
+
+  it("rejects reordering an order owned by another user", async () => {
+    const [order] = await db("orders")
+      .insert({
+        user_id: userId,
+        total_amount: 25.5,
+        status: "Delivered",
+        shipping_address: "123 Test Street",
+      })
+      .returning(["id"]);
+
+    await expect(
+      reorderItemsInTransaction(userId + 999999, order.id)
+    ).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it("creates one Stripe order for duplicate event deliveries", async () => {
