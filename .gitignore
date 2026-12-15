@@ -32,6 +32,10 @@ frontend/coverage/
 # Test coverage
 coverage/
 **/coverage/
+playwright-report/
+**/playwright-report/
+test-results/
+**/test-results/
 
 # OS junk files
 .DS_Store
