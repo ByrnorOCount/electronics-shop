@@ -26,6 +26,15 @@ export const getProductById = {
   }),
 };
 
+export const getRecommendations = {
+  query: Joi.object().keys({
+    viewedIds: Joi.string()
+      .pattern(/^\d+(,\d+)*$/)
+      .max(200),
+    limit: Joi.number().integer().min(1).max(20),
+  }),
+};
+
 export const getProductReviews = {
   params: Joi.object().keys({
     id: Joi.number().integer().positive().required(),

@@ -214,3 +214,67 @@ export const submitProductReview = async (
 export const getProductCategories = async () => {
   return productModel.findAllCategories();
 };
+
+export const getRecommendations = async ({
+  viewedIds,
+  limit = 8,
+  userId,
+} = {}) => {
+  const parsedLimit = Math.min(Number(limit) || 8, 20);
+  const parsedViewedIds = String(viewedIds || "")
+    .split(",")
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0);
+  const uniqueViewedIds = [...new Set(parsedViewedIds)];
+
+  const browsingContext = await productModel.findBrowsingContext(uniqueViewedIds);
+  const purchaseContext = await productModel.findPurchaseContext(userId);
+
+  const categoryScores = new Map();
+  browsingContext.forEach((item) => {
+    if (item.category_id) {
+      categoryScores.set(
+        item.category_id,
+        (categoryScores.get(item.category_id) || 0) + 2
+      );
+    }
+  });
+  purchaseContext.forEach((item) => {
+    if (item.category_id) {
+      categoryScores.set(
+        item.category_id,
+        (categoryScores.get(item.category_id) || 0) + 3
+      );
+    }
+  });
+
+  const categoryIds = [...categoryScores.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([categoryId]) => categoryId);
+  const excludedIds = new Set([
+    ...uniqueViewedIds,
+    ...purchaseContext.map((item) => item.product_id),
+  ]);
+
+  const personalized = await productModel.findRecommended({
+    categoryIds,
+    excludedIds: [...excludedIds],
+    limit: parsedLimit,
+  });
+
+  if (personalized.length >= parsedLimit) {
+    return personalized;
+  }
+
+  const seenIds = new Set([
+    ...personalized.map((product) => product.id),
+    ...excludedIds,
+  ]);
+  const fallback = await productModel.findRecommended({
+    categoryIds: [],
+    excludedIds: [...seenIds],
+    limit: parsedLimit - personalized.length,
+  });
+
+  return [...personalized, ...fallback];
+};

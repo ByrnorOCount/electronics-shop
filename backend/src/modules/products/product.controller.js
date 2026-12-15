@@ -68,6 +68,21 @@ export const getProductCategories = async (req, res, next) => {
   }
 };
 
+export const getRecommendations = async (req, res, next) => {
+  try {
+    const products = await productService.getRecommendations({
+      viewedIds: req.query.viewedIds,
+      limit: req.query.limit,
+      userId: req.user?.id,
+    });
+    res
+      .status(httpStatus.OK)
+      .json(new ApiResponse(httpStatus.OK, products, "Recommendations retrieved."));
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getProductReviews = async (req, res, next) => {
   try {
     const result = await productService.getProductReviews(

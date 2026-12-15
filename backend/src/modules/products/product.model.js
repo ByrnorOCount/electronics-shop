@@ -172,6 +172,52 @@ export const findAllCategories = () => {
   return db("categories").orderBy("name", "asc");
 };
 
+export const findBrowsingContext = (productIds) => {
+  if (!productIds.length) return Promise.resolve([]);
+  return db("products")
+    .whereIn("products.id", productIds)
+    .join("categories", "products.category_id", "categories.id")
+    .select("products.id", "products.category_id", "categories.name as category_name");
+};
+
+export const findPurchaseContext = (userId) => {
+  if (!userId) return Promise.resolve([]);
+  return db("order_items")
+    .join("orders", "order_items.order_id", "orders.id")
+    .join("products", "order_items.product_id", "products.id")
+    .join("categories", "products.category_id", "categories.id")
+    .where("orders.user_id", userId)
+    .whereNot("orders.status", "Cancelled")
+    .select(
+      "order_items.product_id",
+      "products.category_id",
+      "categories.name as category_name"
+    );
+};
+
+export const findRecommended = ({
+  categoryIds = [],
+  excludedIds = [],
+  limit = 8,
+}) => {
+  const query = db("products")
+    .select("products.*", "categories.name as category_name")
+    .leftJoin("categories", "products.category_id", "categories.id")
+    .where("products.stock", ">", 0);
+
+  if (categoryIds.length) {
+    query.whereIn("products.category_id", categoryIds);
+  }
+  if (excludedIds.length) {
+    query.whereNotIn("products.id", excludedIds);
+  }
+
+  return query
+    .orderBy("products.is_featured", "desc")
+    .orderBy("products.created_at", "desc")
+    .limit(limit);
+};
+
 /**
  * Finds a category by its name.
  * @param {string} name - The name of the category.

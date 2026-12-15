@@ -13,6 +13,7 @@ import {
 import {
   getProductReviews,
   submitProductReview,
+  getRecommendations,
 } from "./product.controller.js";
 
 const router = Router();
@@ -22,6 +23,14 @@ router.get("/", validate(productValidation.getProducts), getProducts);
 
 // GET /api/products/categories - Get all product categories
 router.get("/categories", getProductCategories);
+
+// GET /api/products/recommendations - Personalized product suggestions
+router.get(
+  "/recommendations",
+  authenticate,
+  validate(productValidation.getRecommendations),
+  getRecommendations
+);
 
 // GET /api/products/:id - Get a single product by ID
 router.get("/:id", validate(productValidation.getProductById), getProductById);
