@@ -21,7 +21,10 @@ vi.mock("../../src/modules/wishlist/wishlist.model.js", () => ({
 
 import * as notificationService from "../../src/modules/notifications/notification.service.js";
 import * as staffModel from "../../src/modules/staff/staff.model.js";
-import { updateOrderStatus } from "../../src/modules/staff/staff.service.js";
+import {
+  getAllOrders,
+  updateOrderStatus,
+} from "../../src/modules/staff/staff.service.js";
 
 describe("staff service", () => {
   beforeEach(() => {
@@ -54,6 +57,32 @@ describe("staff service", () => {
       'Your order #15 has been updated to "Shipped".',
       "/orders/15"
     );
+  });
+
+  it("passes status and date filters to the staff order query", async () => {
+    staffModel.findAllOrders.mockResolvedValue([
+      { id: 15, status: "Shipped", created_at: "2026-12-15T10:00:00Z" },
+    ]);
+    staffModel.findOrderItems.mockResolvedValue([{ product_id: 3 }]);
+
+    await expect(
+      getAllOrders({
+        status: "Shipped",
+        dateFrom: "2026-12-01",
+        dateTo: "2026-12-15",
+      })
+    ).resolves.toMatchObject([
+      {
+        id: 15,
+        status: "Shipped",
+        items: [{ product_id: 3 }],
+      },
+    ]);
+    expect(staffModel.findAllOrders).toHaveBeenCalledWith({
+      status: "Shipped",
+      dateFrom: "2026-12-01",
+      dateTo: "2026-12-15",
+    });
   });
 
   it("reports when the target order does not exist", async () => {

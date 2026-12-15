@@ -425,4 +425,4 @@ This section lists tasks for future development cycles, based on the expanded re
 
 ### Staff Workflow
 
-- [ ] **Staff Order Filters:** Filter orders by status and date, and preserve the staff member's selected filters.
+- [x] **Staff Order Filters:** Filter orders by status and date, and preserve the staff member's selected filters.
