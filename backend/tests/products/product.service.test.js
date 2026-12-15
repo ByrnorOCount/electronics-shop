@@ -6,6 +6,9 @@ vi.mock("../../src/modules/products/product.model.js", () => ({
   findById: vi.fn(),
   findCategoryByName: vi.fn(),
   findAllCategories: vi.fn(),
+  findBrowsingContext: vi.fn(),
+  findPurchaseContext: vi.fn(),
+  findRecommended: vi.fn(),
   findReviewsByProductId: vi.fn(),
   findReviewByUserAndProduct: vi.fn(),
   hasDeliveredPurchase: vi.fn(),
@@ -75,6 +78,41 @@ describe("product service", () => {
     await expect(productService.getProductById("42")).rejects.toMatchObject({
       statusCode: 404,
     });
+  });
+
+  it("ranks recommendations by purchase and browsing categories", async () => {
+    productModel.findBrowsingContext.mockResolvedValue([
+      { id: 1, category_id: 10 },
+    ]);
+    productModel.findPurchaseContext.mockResolvedValue([
+      { product_id: 2, category_id: 20 },
+    ]);
+    productModel.findRecommended
+      .mockResolvedValueOnce([
+        { id: 3, name: "Recommended in purchased category" },
+      ])
+      .mockResolvedValueOnce([
+        { id: 4, name: "Featured fallback" },
+      ]);
+
+    await expect(
+      productService.getRecommendations({
+        viewedIds: "1,1",
+        limit: 2,
+        userId: 7,
+      })
+    ).resolves.toHaveLength(2);
+
+    expect(productModel.findBrowsingContext).toHaveBeenCalledWith([1]);
+    expect(productModel.findPurchaseContext).toHaveBeenCalledWith(7);
+    expect(productModel.findRecommended).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        categoryIds: [20, 10],
+        excludedIds: [1, 2],
+        limit: 2,
+      })
+    );
   });
 
   it("rejects review submission when the user has not purchased the product", async () => {

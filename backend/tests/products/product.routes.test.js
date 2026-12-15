@@ -5,6 +5,7 @@ vi.mock("../../src/modules/products/product.service.js", () => ({
   getProducts: vi.fn(),
   getProductById: vi.fn(),
   getProductCategories: vi.fn(),
+  getRecommendations: vi.fn(),
 }));
 
 import app from "../../src/app.js";
@@ -61,5 +62,22 @@ describe("product routes", () => {
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual(categories);
     expect(productService.getProductCategories).toHaveBeenCalledOnce();
+  });
+
+  it("returns personalized recommendations", async () => {
+    const recommendations = [{ id: 5, name: "Recommended Product" }];
+    productService.getRecommendations.mockResolvedValue(recommendations);
+
+    const response = await request(app).get(
+      "/api/products/recommendations?viewedIds=1,2&limit=5"
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual(recommendations);
+    expect(productService.getRecommendations).toHaveBeenCalledWith({
+      viewedIds: "1,2",
+      limit: 5,
+      userId: undefined,
+    });
   });
 });

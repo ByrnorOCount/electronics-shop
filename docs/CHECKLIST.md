@@ -382,9 +382,9 @@ This section lists tasks for future development cycles, based on the expanded re
   - [x] Allow verified customers to submit product ratings and written reviews.
   - [x] Display ratings and reviews on product detail pages.
   - [x] Prevent customers from reviewing products they have not purchased.
-- [ ] **Advanced Recommendations:**
-  - [ ] Use browsing and purchase history to personalize product suggestions.
-  - [ ] Display recommended products in relevant storefront and account pages.
+- [x] **Advanced Recommendations:**
+  - [x] Use browsing and purchase history to personalize product suggestions.
+  - [x] Display recommended products in relevant storefront and account pages.
 
 ### **Account Security**
 
