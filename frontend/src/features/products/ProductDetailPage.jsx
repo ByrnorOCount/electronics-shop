@@ -10,7 +10,10 @@ import ProductCard from "./components/ProductCard";
 import Spinner from "../../components/ui/Spinner";
 import ChatbotWidget from "../chatbot/ChatbotWidget";
 import ComparisonTray from "./components/ComparisonTray";
-import { useProductComparison } from "./useProductComparison";
+import {
+  getProductComparisonType,
+  useProductComparison,
+} from "./useProductComparison";
 
 const RECENTLY_VIEWED_STORAGE_KEY = "electronics-shop:recently-viewed";
 
@@ -28,7 +31,7 @@ const formatSpecificationValue = (value) => {
 const ProductDetailPage = () => {
   const { id } = useParams();
   const [recentlyViewedProducts, setRecentlyViewedProducts] = useState([]);
-  const { comparisonIds, toggleComparison, clearComparison } =
+  const { comparisonIds, comparisonCategoryId, comparisonType, toggleComparison, clearComparison } =
     useProductComparison();
   const [reviewData, setReviewData] = useState({
     reviews: [],
@@ -162,10 +165,14 @@ const ProductDetailPage = () => {
 
   const handleComparisonToggle = () => {
     if (!product) return;
-    const result = toggleComparison(product.id);
+    const result = toggleComparison(product);
     if (!result.changed && result.reason === "limit") {
       toast.error("You can compare up to 4 products.", {
         id: "comparison-limit",
+      });
+    } else if (!result.changed && result.reason === "category") {
+      toast.error("Choose products from the same category to compare.", {
+        id: "comparison-category",
       });
     }
   };
@@ -332,6 +339,18 @@ const ProductDetailPage = () => {
                     ? "bg-indigo-100 text-indigo-700"
                     : "bg-indigo-600 text-white hover:bg-indigo-700"
                 }`}
+                disabled={
+                  (
+                    !comparisonIds.includes(product.id) &&
+                    comparisonCategoryId &&
+                    comparisonCategoryId !== product.category_id
+                  ) || (
+                    !comparisonIds.includes(product.id) &&
+                    comparisonType &&
+                    getProductComparisonType(product) &&
+                    comparisonType !== getProductComparisonType(product)
+                  )
+                }
               >
                 {comparisonIds.includes(product.id)
                   ? "Added to Comparison"

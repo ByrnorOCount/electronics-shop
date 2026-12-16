@@ -41,6 +41,7 @@ export default function ProductCard({
   isComparisonSelected = false,
   onComparisonToggle,
   comparisonLimitReached = false,
+  comparisonCategoryName,
 }) {
   const token = useAppSelector(selectToken); // Get the token to check if user is logged in
   const wishlistItems = useAppSelector((state) => state.wishlist.items);
@@ -121,7 +122,11 @@ export default function ProductCard({
               onChange={() => onComparisonToggle(product)}
               className="h-4 w-4 rounded border-gray-300 text-indigo-600"
             />
-            {isComparisonSelected ? "Added to compare" : "Add to compare"}
+            {isComparisonSelected
+              ? "Added to compare"
+              : comparisonLimitReached
+                ? `Compare within ${comparisonCategoryName || "this category"}`
+                : "Add to compare"}
           </label>
         )}
         <h3 className="font-bold text-lg truncate">{product.name}</h3>

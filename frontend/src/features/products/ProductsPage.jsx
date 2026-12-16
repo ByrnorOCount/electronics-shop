@@ -8,10 +8,14 @@ import { productService } from "../../api";
 import { useDebounce } from "../../hooks/useDebounce";
 import Spinner from "../../components/ui/Spinner";
 import ComparisonTray from "./components/ComparisonTray";
-import { useProductComparison } from "./useProductComparison";
+import {
+  getProductComparisonType,
+  useProductComparison,
+} from "./useProductComparison";
+import toast from "react-hot-toast";
 
 const ProductsPage = () => {
-  const { comparisonIds, toggleComparison, clearComparison } =
+  const { comparisonIds, comparisonCategoryId, comparisonType, toggleComparison, clearComparison } =
     useProductComparison();
   const {
     data: productData,
@@ -146,10 +150,24 @@ const ProductsPage = () => {
               key={product.id}
               product={product}
               isComparisonSelected={comparisonIds.includes(product.id)}
-              onComparisonToggle={(selectedProduct) =>
-                toggleComparison(selectedProduct.id)
+              onComparisonToggle={(selectedProduct) => {
+                const result = toggleComparison(selectedProduct);
+                if (result.reason === "category") {
+                  toast.error(
+                    "Choose products from the same category to compare.",
+                    { id: "comparison-category" },
+                  );
+                }
+              }}
+              comparisonLimitReached={
+                comparisonIds.length >= 4 ||
+                (!comparisonIds.includes(product.id) &&
+                ((comparisonCategoryId &&
+                  comparisonCategoryId !== product.category_id) ||
+                  (comparisonType &&
+                    getProductComparisonType(product) &&
+                    comparisonType !== getProductComparisonType(product))))
               }
-              comparisonLimitReached={comparisonIds.length >= 4}
             />
           ))}
         </div>

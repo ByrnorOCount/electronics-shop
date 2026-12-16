@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { productService } from "../../api";
 import Spinner from "../../components/ui/Spinner";
-import { writeComparisonIds } from "./useProductComparison";
+import {
+  getProductComparisonType,
+  writeComparisonIds,
+} from "./useProductComparison";
 
 const formatLabel = (key) =>
   key
@@ -13,6 +16,7 @@ export default function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [incompatibleCount, setIncompatibleCount] = useState(0);
 
   const ids = useMemo(
     () =>
@@ -34,7 +38,24 @@ export default function ComparePage() {
       ),
     ).then((loaded) => {
       if (!active) return;
-      setProducts(loaded.filter(Boolean));
+      const validProducts = loaded.filter(Boolean);
+      if (validProducts.length === 0) {
+        setProducts([]);
+        setIncompatibleCount(0);
+        setLoading(false);
+        return;
+      }
+
+      const firstCategoryId = validProducts[0].category_id;
+      const firstComparisonType =
+        getProductComparisonType(validProducts[0]);
+      const compatibleProducts = validProducts.filter((product) =>
+        firstComparisonType
+          ? getProductComparisonType(product) === firstComparisonType
+          : product.category_id === firstCategoryId,
+      );
+      setIncompatibleCount(validProducts.length - compatibleProducts.length);
+      setProducts(compatibleProducts);
       setLoading(false);
     });
     return () => {
@@ -43,17 +64,23 @@ export default function ComparePage() {
   }, [ids.join(",")]);
 
   const specificationKeys = useMemo(() => {
-    const keys = new Set();
-    products.forEach((product) => {
-      if (
-        product.specifications &&
-        typeof product.specifications === "object" &&
-        !Array.isArray(product.specifications)
-      ) {
-        Object.keys(product.specifications).forEach((key) => keys.add(key));
-      }
-    });
-    return [...keys];
+    if (products.length < 2) return [];
+
+    const firstSpecifications = products[0].specifications;
+    if (
+      !firstSpecifications ||
+      typeof firstSpecifications !== "object" ||
+      Array.isArray(firstSpecifications)
+    ) {
+      return [];
+    }
+
+    return Object.keys(firstSpecifications).filter((key) =>
+      products.every((product) => {
+        const value = product.specifications?.[key];
+        return value !== undefined && value !== null && value !== "";
+      }),
+    );
   }, [products]);
 
   const removeProduct = (id) => {
@@ -84,7 +111,9 @@ export default function ComparePage() {
       <main className="mx-auto max-w-4xl px-4 py-12 text-center">
         <h1 className="mb-3 text-3xl font-bold">Compare products</h1>
         <p className="mb-6 text-gray-600">
-          Select at least two products to compare them side by side.
+          {incompatibleCount > 0
+            ? "The selected products belong to different categories. Select at least two products from the same category."
+            : "Select at least two products to compare them side by side."}
         </p>
         <Link
           to="/products"
@@ -113,6 +142,17 @@ export default function ComparePage() {
           Clear comparison
         </button>
       </div>
+
+      {incompatibleCount > 0 && (
+        <div
+          role="status"
+          className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          {incompatibleCount} unrelated product
+          {incompatibleCount === 1 ? " was" : "s were"} excluded. Only products
+          from the same category can be compared.
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
         <table className="w-full min-w-[800px] table-fixed">
