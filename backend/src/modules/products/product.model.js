@@ -81,10 +81,18 @@ export const find = async (filters = {}, pagination = {}, sort = {}) => {
   }
 
   const { sortBy = "created_at", sortOrder = "desc" } = sort;
-  // Ensure we are referencing the table for clarity, especially for 'created_at'
-  const sortColumn = sortBy === "created_at" ? "products.created_at" : sortBy;
+  const sortColumns = {
+    created_at: "products.created_at",
+    name: "products.name",
+    price: "products.price",
+    stock: "products.stock",
+  };
+  const sortColumn = sortColumns[sortBy] || "products.created_at";
+  const normalizedSortOrder = sortOrder === "asc" ? "asc" : "desc";
 
-  return query.orderBy(sortColumn, sortOrder);
+  return query
+    .orderBy(sortColumn, normalizedSortOrder)
+    .orderBy("products.id", normalizedSortOrder);
 };
 
 /**

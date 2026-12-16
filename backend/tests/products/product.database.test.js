@@ -67,4 +67,38 @@ describe("product service with PostgreSQL", () => {
     expect(result.page).toBe(1);
     expect(result.totalPages).toBe(2);
   });
+
+  it("keeps the same prefix when the page size changes", async () => {
+    const page12 = await getProducts({
+      search: productNamePrefix,
+      category: categoryName,
+      page: 1,
+      limit: 12,
+      sortBy: "name",
+      sortOrder: "asc",
+    });
+    const page24 = await getProducts({
+      search: productNamePrefix,
+      category: categoryName,
+      page: 1,
+      limit: 24,
+      sortBy: "name",
+      sortOrder: "asc",
+    });
+    const page48 = await getProducts({
+      search: productNamePrefix,
+      category: categoryName,
+      page: 1,
+      limit: 48,
+      sortBy: "name",
+      sortOrder: "asc",
+    });
+
+    const page12Ids = page12.products.map((product) => product.id);
+    const page24Ids = page24.products.map((product) => product.id);
+    const page48Ids = page48.products.map((product) => product.id);
+
+    expect(page24Ids.slice(0, page12Ids.length)).toEqual(page12Ids);
+    expect(page48Ids.slice(0, page12Ids.length)).toEqual(page12Ids);
+  });
 });
