@@ -228,7 +228,7 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 
 ### **Performance**
 
-- [ ] Optimize queries and add indexes.
+- [x] Optimize queries and add indexes.
 - [x] Lazy load product images.
 - [x] Target: page load ≤ 2s, checkout ≤ 4s.
 
