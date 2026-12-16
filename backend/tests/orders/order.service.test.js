@@ -40,14 +40,29 @@ vi.mock("../../src/modules/shipping/shipping.service.js", () => ({
   getCartShippingFee: vi.fn(),
 }));
 
+vi.mock("../../src/modules/promotions/promotion.service.js", () => ({
+  validateCheckoutOptions: vi.fn(),
+}));
+
 import * as cartModel from "../../src/modules/cart/cart.model.js";
 import * as orderModel from "../../src/modules/orders/order.model.js";
 import * as shippingService from "../../src/modules/shipping/shipping.service.js";
+import * as promotionService from "../../src/modules/promotions/promotion.service.js";
 import * as orderService from "../../src/modules/orders/order.service.js";
 
 describe("order service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    promotionService.validateCheckoutOptions.mockResolvedValue({
+      campaignId: null,
+      discountType: null,
+      discountPercent: null,
+      discountAmount: 0,
+      loyaltyDiscount: 0,
+      pointsToRedeem: 0,
+      pointsReward: 0,
+      subtotal: 104.99,
+    });
   });
 
   it("does not start online checkout for an empty cart", async () => {
@@ -251,6 +266,12 @@ describe("order service", () => {
       1.12,
       expect.objectContaining({ wardId: 1003580 }),
       expect.objectContaining({ provider: "local", shippingFeeVND: 28_000 }),
+      expect.objectContaining({
+        campaignId: null,
+        discountAmount: 0,
+        loyaltyDiscount: 0,
+        subtotal: 104.99,
+      }),
     );
     expect(orderModel.clearUserOtp).toHaveBeenCalledWith(10);
     expect(orderModel.findOrderByIdWithItems).toHaveBeenCalledWith(8);

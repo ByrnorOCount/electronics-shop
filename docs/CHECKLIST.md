@@ -268,7 +268,7 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 - [x] Backend baseline: Vitest + Supertest for product/catalog routes, PostgreSQL queries, and checkout/order transactions.
 - [x] Add backend service tests for authentication, role authorization, cart/wishlist ownership, support-ticket access, shipping calculations, and admin/staff operations.
 - [x] Add mocked external-integration coverage for GHN HTTP responses, Stripe webhook signatures/delivery types, and Ollama success/failure streams.
-- [ ] Expand backend tests to cover remaining routes, external integrations, and edge cases.
+- [x] Expand backend tests to cover remaining routes, external integrations, and edge cases.
 - [x] Frontend: React Testing Library + Cypress or Playwright for component and end-to-end tests.
 
 ---
