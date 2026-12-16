@@ -75,11 +75,13 @@ export default function ComparePage() {
       return [];
     }
 
-    return Object.keys(firstSpecifications).filter((key) =>
-      products.every((product) => {
-        const value = product.specifications?.[key];
-        return value !== undefined && value !== null && value !== "";
-      }),
+    return Object.keys(firstSpecifications).filter(
+      (key) =>
+        key !== "comparisonType" &&
+        products.every((product) => {
+          const value = product.specifications?.[key];
+          return value !== undefined && value !== null && value !== "";
+        }),
     );
   }, [products]);
 
