@@ -15,8 +15,13 @@ import {
 import toast from "react-hot-toast";
 
 const ProductsPage = () => {
-  const { comparisonIds, comparisonCategoryId, comparisonType, toggleComparison, clearComparison } =
-    useProductComparison();
+  const {
+    comparisonIds,
+    comparisonCategoryId,
+    comparisonType,
+    toggleComparison,
+    clearComparison,
+  } = useProductComparison();
   const {
     data: productData,
     isLoading,
@@ -24,13 +29,24 @@ const ProductsPage = () => {
     request: fetchProducts,
   } = useApi(productService.getProducts);
   const { data: categories, request: fetchCategories } = useApi(
-    productService.getProductCategories
+    productService.getProductCategories,
+  );
+  const { data: subcategories, request: fetchSubcategories } = useApi(
+    productService.getProductSubcategories,
   );
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const [pageSize, setPageSize] = useState(() => {
+    const urlSize = Number(searchParams.get("limit"));
+    if ([12, 24, 48].includes(urlSize)) return urlSize;
+    const storedSize = Number(
+      window.localStorage.getItem("electronics-shop:products-per-page"),
+    );
+    return [12, 24, 48].includes(storedSize) ? storedSize : 12;
+  });
   // Local state for the search input to allow for debouncing
   const [searchTerm, setSearchTerm] = useState(
-    searchParams.get("search") || ""
+    searchParams.get("search") || "",
   );
 
   // Derive filters and page from URL search params
@@ -41,6 +57,7 @@ const ProductsPage = () => {
     const currentFilters = {
       search: searchParams.get("search") || "",
       category: searchParams.get("category") || "",
+      subcategory: searchParams.get("subcategory") || "",
       sortBy: searchParams.get("sortBy") || "created_at",
       sortOrder: searchParams.get("sortOrder") || "desc",
       // Default to true if the param is not present
@@ -69,6 +86,7 @@ const ProductsPage = () => {
 
   const defaultFilters = {
     category: "",
+    subcategory: "",
     sortBy: "created_at",
     sortOrder: "desc",
     hide_out_of_stock: true,
@@ -77,6 +95,10 @@ const ProductsPage = () => {
   const handleFilterChange = (newFilters) => {
     // Update local search term immediately for a responsive input field
     setSearchTerm(newFilters.search);
+
+    if (newFilters.category !== filters.category && newFilters.subcategory) {
+      newFilters = { ...newFilters, subcategory: "" };
+    }
 
     const params = new URLSearchParams(searchParams);
     // Reset to page 1 when filters change by removing the page param
@@ -108,16 +130,33 @@ const ProductsPage = () => {
     setSearchParams(params, { replace: true });
   };
 
+  const handlePageSizeChange = (newPageSize) => {
+    setPageSize(newPageSize);
+    window.localStorage.setItem(
+      "electronics-shop:products-per-page",
+      String(newPageSize),
+    );
+    const params = new URLSearchParams(searchParams);
+    params.delete("page");
+    if (newPageSize === 12) {
+      params.delete("limit");
+    } else {
+      params.set("limit", String(newPageSize));
+    }
+    setSearchParams(params, { replace: true });
+  };
+
   useEffect(() => {
     // Fetch categories once on component mount
     fetchCategories();
+    fetchSubcategories();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     // Fetch products whenever filters or page changes
-    fetchProducts({ ...filters, page: currentPage });
-  }, [filters, currentPage, fetchProducts]);
+    fetchProducts({ ...filters, page: currentPage, limit: pageSize });
+  }, [filters, currentPage, pageSize, fetchProducts]);
 
   const products = productData?.products;
   const totalPages = productData?.totalPages;
@@ -138,6 +177,9 @@ const ProductsPage = () => {
         searchTerm={searchTerm}
         isSearching={isLoading}
         categories={categories || []}
+        subcategories={subcategories || []}
+        pageSize={pageSize}
+        onPageSizeChange={handlePageSizeChange}
       />
       {isLoading && (!products || products.length === 0) ? (
         <div className="flex justify-center py-12">
@@ -145,31 +187,47 @@ const ProductsPage = () => {
         </div>
       ) : products && products.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-          {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              isComparisonSelected={comparisonIds.includes(product.id)}
-              onComparisonToggle={(selectedProduct) => {
-                const result = toggleComparison(selectedProduct);
-                if (result.reason === "category") {
-                  toast.error(
-                    "Choose products from the same category to compare.",
-                    { id: "comparison-category" },
-                  );
-                }
-              }}
-              comparisonLimitReached={
-                comparisonIds.length >= 4 ||
-                (!comparisonIds.includes(product.id) &&
-                ((comparisonCategoryId &&
-                  comparisonCategoryId !== product.category_id) ||
-                  (comparisonType &&
-                    getProductComparisonType(product) &&
-                    comparisonType !== getProductComparisonType(product))))
-              }
-            />
-          ))}
+          {products.map((product) =>
+            (() => {
+              const productComparisonType = getProductComparisonType(product);
+              const matchingSubcategory = (subcategories || []).find(
+                (subcategory) => subcategory.value === productComparisonType,
+              );
+              const isUniqueSubcategory =
+                matchingSubcategory &&
+                Number(matchingSubcategory.product_count) === 1;
+
+              return (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  isComparisonSelected={comparisonIds.includes(product.id)}
+                  onComparisonToggle={(selectedProduct) => {
+                    const result = toggleComparison(selectedProduct);
+                    if (result.reason === "category") {
+                      toast.error(
+                        "Choose products from the same subcategory to compare.",
+                        { id: "comparison-category" },
+                      );
+                    }
+                  }}
+                  comparisonLimitReached={
+                    isUniqueSubcategory ||
+                    comparisonIds.length >= 4 ||
+                    (!comparisonIds.includes(product.id) &&
+                      ((comparisonCategoryId &&
+                        comparisonCategoryId !== product.category_id) ||
+                        (comparisonType &&
+                          productComparisonType &&
+                          comparisonType !== productComparisonType)))
+                  }
+                  comparisonUnavailableReason={
+                    isUniqueSubcategory ? "No equivalent to compare" : null
+                  }
+                />
+              );
+            })(),
+          )}
         </div>
       ) : (
         <p className="text-center text-gray-500 mt-8">

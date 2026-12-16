@@ -53,6 +53,11 @@ const getProductCategories = async () => {
   return response.data.data;
 };
 
+const getProductSubcategories = async () => {
+  const response = await api.get("/products/subcategories");
+  return response.data.data;
+};
+
 const getProductReviews = async (productId) => {
   const response = await api.get(`/products/${productId}/reviews`);
   return response.data.data;
@@ -83,6 +88,7 @@ const productService = {
   getProductById,
   getFeaturedProducts,
   getProductCategories,
+  getProductSubcategories,
   getProductReviews,
   submitProductReview,
   getRecommendations,

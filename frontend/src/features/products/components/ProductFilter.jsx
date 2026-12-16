@@ -6,8 +6,11 @@ const ProductFilter = ({
   filters,
   onFilterChange,
   categories = [],
+  subcategories = [],
   searchTerm,
   isSearching,
+  pageSize,
+  onPageSizeChange,
 }) => {
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -31,7 +34,7 @@ const ProductFilter = ({
 
   return (
     <div className="bg-white p-4 rounded-lg shadow-sm mb-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
         {/* Search Input */}
         <div className="relative lg:col-span-2">
           <input
@@ -62,6 +65,26 @@ const ProductFilter = ({
             })),
           ]}
           placeholder="Filter by Category"
+        />
+
+        <Select
+          name="subcategory"
+          value={filters.subcategory}
+          onChange={handleInputChange}
+          options={[
+            { value: "", label: "All Subcategories" },
+            ...subcategories
+              .filter(
+                (subcategory) =>
+                  !filters.category ||
+                  subcategory.category_name === filters.category,
+              )
+              .map((subcategory) => ({
+                value: subcategory.value,
+                label: subcategory.label || subcategory.value,
+              })),
+          ]}
+          placeholder="Filter by Subcategory"
         />
 
         {/* Sort By Dropdown */}
@@ -102,7 +125,29 @@ const ProductFilter = ({
             <span className="text-sm text-gray-700">Hide out of stock</span>
           </label>
         </div>
-        <div className="lg:col-start-5 flex items-center justify-end">
+        {onPageSizeChange && (
+          <div className="lg:col-start-5 flex items-center justify-end gap-2">
+            <span className="text-sm text-gray-600">Products per page</span>
+            <div className="flex overflow-hidden rounded-md border border-gray-300">
+              {[12, 24, 48].map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => onPageSizeChange(size)}
+                  aria-pressed={pageSize === size}
+                  className={`px-3 py-2 text-sm font-medium ${
+                    pageSize === size
+                      ? "bg-indigo-600 text-white"
+                      : "bg-white text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="lg:col-start-6 flex items-center justify-end">
           <button
             onClick={handleReset}
             className="bg-gray-200 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-300"

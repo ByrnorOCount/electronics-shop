@@ -171,7 +171,7 @@ const ProductDetailPage = () => {
         id: "comparison-limit",
       });
     } else if (!result.changed && result.reason === "category") {
-      toast.error("Choose products from the same category to compare.", {
+      toast.error("Choose products from the same subcategory to compare.", {
         id: "comparison-category",
       });
     }
