@@ -243,3 +243,45 @@
         description: Social account unlinked.
       "409":
         description: The provider is the user's final authentication method.
+
+"auth/google/link":
+  get:
+    summary: Initiate linking Google to the current account
+    operationId: linkGoogleAccount
+    tags: [Authentication]
+    security:
+      - bearerAuth: []
+    responses:
+      "302":
+        description: Redirect to Google.
+
+"auth/google/link/callback":
+  get:
+    summary: Complete Google account linking
+    operationId: linkGoogleAccountCallback
+    tags: [Authentication]
+    security: []
+    responses:
+      "302":
+        description: Redirect to account settings.
+
+"auth/facebook/link":
+  get:
+    summary: Initiate linking Facebook to the current account
+    operationId: linkFacebookAccount
+    tags: [Authentication]
+    security:
+      - bearerAuth: []
+    responses:
+      "302":
+        description: Redirect to Facebook.
+
+"auth/facebook/link/callback":
+  get:
+    summary: Complete Facebook account linking
+    operationId: linkFacebookAccountCallback
+    tags: [Authentication]
+    security: []
+    responses:
+      "302":
+        description: Redirect to account settings.

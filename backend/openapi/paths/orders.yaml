@@ -177,3 +177,45 @@
         description: Reorder result with added and unavailable items and the updated cart.
       "404":
         description: Order was not found or does not belong to the authenticated user.
+
+"orders/preflight":
+  post:
+    summary: Preflight checkout stock and cart availability
+    operationId: preflightCheckout
+    tags: [Orders]
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              address:
+                $ref: "../components/schemas.yaml#/ShippingAddress"
+              zone:
+                type: string
+    responses:
+      "200":
+        description: Cart preflight result.
+      "409":
+        description: One or more cart items are unavailable.
+
+"orders/webhook":
+  post:
+    summary: Receive a Stripe webhook
+    operationId: handleStripeWebhook
+    tags: [Orders]
+    security: []
+    parameters:
+      - in: header
+        name: Stripe-Signature
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Webhook accepted.
+      "400":
+        description: Missing or invalid signature.

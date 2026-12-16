@@ -1,4 +1,4 @@
-"":
+"notifications":
   get:
     summary: Get user's notifications
     description: Retrieves a list of all notifications for the logged-in user.
@@ -26,7 +26,7 @@
       "401":
         description: Unauthorized.
 
-"/unread-count":
+"notifications/unread-count":
   get:
     summary: Get unread notification count
     description: Retrieves the count of unread notifications for the logged-in user.
@@ -48,7 +48,7 @@
       "401":
         description: Unauthorized.
 
-"/mark-all-read":
+"notifications/mark-all-read":
   post:
     summary: Mark all notifications as read
     description: Marks all of the logged-in user's notifications as read.
@@ -61,7 +61,7 @@
       "200":
         description: All notifications marked as read.
 
-"/{id}":
+"notifications/{id}":
   put:
     summary: Mark a notification as read
     description: Marks a single notification as read by its ID.
@@ -71,7 +71,11 @@
     security:
       - bearerAuth: []
     parameters:
-      - $ref: "../components/parameters.yaml#/NotificationId"
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
     responses:
       "200":
         description: Notification marked as read.

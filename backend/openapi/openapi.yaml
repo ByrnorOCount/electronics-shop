@@ -35,31 +35,68 @@ tags:
     description: Operations for staff members
   - name: Admin
     description: (Admin Only) System-wide user management.
+  - name: Promotions
+    description: Promotional campaigns and loyalty points.
+  - name: Newsletter
+    description: Newsletter subscriptions.
+  - name: Shipping
+    description: Shipping address and delivery quote operations.
 
 paths:
+  /csrf-token:
+    get:
+      summary: Get a CSRF double-submit token
+      operationId: getCsrfToken
+      tags: [Authentication]
+      security: []
+      responses:
+        "200":
+          description: CSRF token and cookie.
   # Products
   /products: { $ref: "./paths/products.yaml#/products" } # No slash in key, no escape needed
+  /products/categories: { $ref: "./paths/products.yaml#/products~1categories" }
+  /products/subcategories: { $ref: "./paths/products.yaml#/products~1subcategories" }
+  /products/recommendations:
+    { $ref: "./paths/products.yaml#/products~1recommendations" }
   "/products/{id}": { $ref: "./paths/products.yaml#/products~1{id}" } # Escaped '/' as '~1'
   "/products/{id}/reviews":
     { $ref: "./paths/products.yaml#/products~1{id}~1reviews" }
   # Users & Auth
-  /users/register: { $ref: "./paths/users.yaml#/users~1register" }
-  /users/login: { $ref: "./paths/users.yaml#/users~1login" }
-  "/users/verify-email/{token}":
-    { $ref: "./paths/users.yaml#/users~1verify-email~1{token}" }
+  /auth/register: { $ref: "./paths/auth.yaml#/auth~1register" }
+  /auth/login: { $ref: "./paths/auth.yaml#/auth~1login" }
+  /auth/logout: { $ref: "./paths/auth.yaml#/auth~1logout" }
+  /auth/2fa/status: { $ref: "./paths/auth.yaml#/auth~12fa~1status" }
+  /auth/2fa/setup: { $ref: "./paths/auth.yaml#/auth~12fa~1setup" }
+  /auth/2fa/enable: { $ref: "./paths/auth.yaml#/auth~12fa~1enable" }
+  /auth/2fa/disable: { $ref: "./paths/auth.yaml#/auth~12fa~1disable" }
+  /auth/2fa/verify: { $ref: "./paths/auth.yaml#/auth~12fa~1verify" }
+  /auth/social-accounts:
+    { $ref: "./paths/auth.yaml#/auth~1social-accounts" }
+  "/auth/social-accounts/{provider}":
+    { $ref: "./paths/auth.yaml#/auth~1social-accounts~1{provider}" }
+  /users/verify-email: { $ref: "./paths/users.yaml#/users~1verify-email" }
   /users/forgot-password: { $ref: "./paths/users.yaml#/users~1forgot-password" }
-  "/users/reset-password/{token}":
-    { $ref: "./paths/users.yaml#/users~1reset-password~1{token}" }
+  /users/reset-password: { $ref: "./paths/users.yaml#/users~1reset-password" }
   /users/me: { $ref: "./paths/users.yaml#/users~1me" }
-  /users/me/password: { $ref: "./paths/users.yaml#/users~1me~1password" }
+  /users/me/saved-checkout:
+    { $ref: "./paths/users.yaml#/users~1me~1saved-checkout" }
   /auth/google: { $ref: "./paths/auth.yaml#/auth~1google" }
   /auth/google/callback: { $ref: "./paths/auth.yaml#/auth~1google~1callback" }
   /auth/facebook: { $ref: "./paths/auth.yaml#/auth~1facebook" }
   /auth/facebook/callback:
     { $ref: "./paths/auth.yaml#/auth~1facebook~1callback" }
+  /auth/google/link: { $ref: "./paths/auth.yaml#/auth~1google~1link" }
+  /auth/google/link/callback:
+    { $ref: "./paths/auth.yaml#/auth~1google~1link~1callback" }
+  /auth/facebook/link: { $ref: "./paths/auth.yaml#/auth~1facebook~1link" }
+  /auth/facebook/link/callback:
+    { $ref: "./paths/auth.yaml#/auth~1facebook~1link~1callback" }
   # Cart, Wishlist, Orders
   /cart: { $ref: "./paths/cart.yaml#/cart" }
+  /cart/sync: { $ref: "./paths/cart.yaml#/cart~1sync" }
   "/cart/items/{itemId}": { $ref: "./paths/cart.yaml#/cart~1items~1{itemId}" }
+  "/cart/save-for-later/{itemId}":
+    { $ref: "./paths/cart.yaml#/cart~1save-for-later~1{itemId}" }
   /wishlist: { $ref: "./paths/wishlist.yaml#/wishlist" }
   "/wishlist/{productId}":
     { $ref: "./paths/wishlist.yaml#/wishlist~1{productId}" }
@@ -67,6 +104,8 @@ paths:
   /orders/generate-otp: { $ref: "./paths/orders.yaml#/orders~1generate-otp" }
   /orders/create-payment-session:
     { $ref: "./paths/orders.yaml#/orders~1create-payment-session" }
+  /orders/preflight: { $ref: "./paths/orders.yaml#/orders~1preflight" }
+  /orders/webhook: { $ref: "./paths/orders.yaml#/orders~1webhook" }
   "/orders/by-session/{sessionId}":
     { $ref: "./paths/orders.yaml#/orders~1by-session~1{sessionId}" }
   "/orders/{orderId}/reorder":
@@ -80,36 +119,64 @@ paths:
   /shipping/calculate-fee:
     { $ref: "./paths/shipping.yaml#/shipping~1calculate-fee" }
   # Notifications
-  /notifications: { $ref: "./paths/notifications.yaml#/" }
+  /notifications:
+    { $ref: "./paths/notifications.yaml#/notifications" }
   /notifications/unread-count:
-    { $ref: "./paths/notifications.yaml#/unread-count" }
+    { $ref: "./paths/notifications.yaml#/notifications~1unread-count" }
   /notifications/mark-all-read:
-    { $ref: "./paths/notifications.yaml#/mark-all-read" }
-  "/notifications/{id}": { $ref: "./paths/notifications.yaml#/{id}" }
+    { $ref: "./paths/notifications.yaml#/notifications~1mark-all-read" }
+  "/notifications/{id}":
+    { $ref: "./paths/notifications.yaml#/notifications~1{id}" }
   # Support
   /support: { $ref: "./paths/support.yaml#/support" }
-  "/support/{ticketId}": { $ref: "./paths/support.yaml#/support~1{ticketId}" }
+  "/support/{ticketId}":
+    { $ref: "./paths/support.yaml#/support~1{ticketId}" }
+  "/support/{ticketId}/reply":
+    { $ref: "./paths/support.yaml#/support~1{ticketId}~1reply" }
+  "/support/{ticketId}/status":
+    { $ref: "./paths/support.yaml#/support~1{ticketId}~1status" }
   /faq: { $ref: "./paths/support.yaml#/faq" }
   /chatbot: { $ref: "./paths/chatbot.yaml#/chatbot" }
+  /newsletter/subscribe:
+    { $ref: "./paths/newsletter.yaml#/newsletter~1subscribe" }
+  /promotions/active:
+    { $ref: "./paths/promotions.yaml#/promotions~1active" }
+  /promotions/validate:
+    { $ref: "./paths/promotions.yaml#/promotions~1validate" }
+  /promotions/loyalty:
+    { $ref: "./paths/promotions.yaml#/promotions~1loyalty" }
+  /promotions/campaigns:
+    { $ref: "./paths/promotions.yaml#/promotions~1campaigns" }
+  "/promotions/campaigns/{campaignId}":
+    { $ref: "./paths/promotions.yaml#/promotions~1campaigns~1{campaignId}" }
   # Staff
   /staff/products: { $ref: "./paths/staff.yaml#/staff~1products" }
   "/staff/products/{id}": { $ref: "./paths/staff.yaml#/staff~1products~1{id}" }
+  /staff/products/upload-image:
+    { $ref: "./paths/staff.yaml#/staff~1products~1upload-image" }
   /staff/orders: { $ref: "./paths/staff.yaml#/staff~1orders" }
   "/staff/orders/{id}": { $ref: "./paths/staff.yaml#/staff~1orders~1{id}" }
   "/staff/orders/{id}/shipment":
     { $ref: "./paths/staff.yaml#/staff~1orders~1{id}~1shipment" }
   "/staff/orders/{id}/shipment/cancel":
     { $ref: "./paths/staff.yaml#/staff~1orders~1{id}~1shipment~1cancel" }
+  "/staff/orders/{id}/status":
+    { $ref: "./paths/staff.yaml#/staff~1orders~1{id}~1status" }
   /staff/support-tickets: { $ref: "./paths/staff.yaml#/staff~1support-tickets" }
   "/staff/support-tickets/{ticketId}/reply":
     { $ref: "./paths/staff.yaml#/staff~1support-tickets~1{ticketId}~1reply" }
+  "/staff/support-tickets/{ticketId}/status":
+    { $ref: "./paths/staff.yaml#/staff~1support-tickets~1{ticketId}~1status" }
   # Admin
   /admin/dashboard: { $ref: "./paths/admin.yaml#/admin~1dashboard" }
+  /admin/analytics: { $ref: "./paths/admin.yaml#/admin~1analytics" }
+  /admin/logs: { $ref: "./paths/admin.yaml#/admin~1logs" }
   /admin/categories: { $ref: "./paths/admin.yaml#/admin~1categories" }
-  "/admin/categories/{id}":
-    { $ref: "./paths/admin.yaml#/admin~1categories~1{id}" }
+  "/admin/categories/{categoryId}":
+    { $ref: "./paths/admin.yaml#/admin~1categories~1{categoryId}" }
   /admin/users: { $ref: "./paths/admin.yaml#/admin~1users" }
-  "/admin/users/{id}": { $ref: "./paths/admin.yaml#/admin~1users~1{id}" }
+  "/admin/users/{userId}":
+    { $ref: "./paths/admin.yaml#/admin~1users~1{userId}" }
 
 components:
   schemas: { $ref: "./components/schemas.yaml" }

@@ -118,3 +118,20 @@
         description: Item successfully removed from cart. No content returned.
       "404":
         description: Cart item not found or does not belong to the user.
+
+"cart/save-for-later/{itemId}":
+  post:
+    summary: Save a cart item for later
+    operationId: saveCartItemForLater
+    tags: [Cart]
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: integer
+    responses:
+      "200":
+        description: Cart item moved to the wishlist or removed from the cart.

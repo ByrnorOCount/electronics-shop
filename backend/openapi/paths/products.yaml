@@ -79,6 +79,7 @@
 
 "products/{id}/reviews":
   get:
+    security: []
     summary: Get product reviews
     description: Returns public reviews, rating summary, and whether the authenticated customer can review this product.
     operationId: getProductReviews
@@ -132,3 +133,45 @@
         description: Customer is unverified or has not purchased the product.
       "409":
         description: Customer already reviewed this product.
+
+"products/categories":
+  get:
+    summary: Get product categories
+    operationId: getProductCategories
+    tags: [Products]
+    security: []
+    responses:
+      "200":
+        description: Main product categories.
+
+"products/subcategories":
+  get:
+    summary: Get product subcategories
+    operationId: getProductSubcategories
+    tags: [Products]
+    security: []
+    responses:
+      "200":
+        description: Comparison subcategories grouped by main category.
+
+"products/recommendations":
+  get:
+    summary: Get personalized product recommendations
+    operationId: getProductRecommendations
+    tags: [Products]
+    security: []
+    parameters:
+      - in: query
+        name: viewedIds
+        schema:
+          type: string
+          pattern: '^\d+(,\d+)*$'
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 20
+    responses:
+      "200":
+        description: Recommended products.

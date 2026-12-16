@@ -27,48 +27,6 @@
       - Support
     security:
       - bearerAuth: []
-    parameters:
-      - in: query
-        name: status
-        schema:
-          type: string
-          enum: [open, in_progress, closed]
-        description: Filter tickets by status.
-      - in: query
-        name: sortBy
-        schema:
-          type: string
-        description: "Sort tickets. Example: `created_at:desc`"
-      - in: query
-        name: limit
-        schema:
-          type: integer
-        description: Number of tickets to return per page.
-      - in: query
-        name: page
-        schema:
-          type: integer
-        description: Page number for pagination.
-    responses:
-      "200":
-        description: An array of the user's support tickets.
-        content:
-          application/json:
-            schema:
-              type: array
-              items:
-                $ref: "../components/schemas.yaml#/SupportTicket"
-      "401":
-        description: Unauthorized.
-
-  post:
-    summary: Submit a new support ticket
-    description: Creates a new support ticket for the logged-in user.
-    operationId: createSupportTicket
-    tags:
-      - Support
-    security:
-      - bearerAuth: []
     requestBody:
       required: true
       content:
@@ -132,3 +90,58 @@
         description: Bad Request.
       "500":
         description: Internal Server Error.
+
+"support/{ticketId}/reply":
+  post:
+    summary: Reply to a support ticket
+    operationId: replyToSupportTicket
+    tags: [Support]
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: ticketId
+        required: true
+        schema:
+          type: integer
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message:
+                type: string
+    responses:
+      "201":
+        description: Reply submitted.
+
+"support/{ticketId}/status":
+  put:
+    summary: Update support ticket status
+    operationId: updateSupportTicketStatus
+    tags: [Support]
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: ticketId
+        required: true
+        schema:
+          type: integer
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            properties:
+              status:
+                type: string
+                enum: [Open, In Progress, Closed]
+    responses:
+      "200":
+        description: Ticket status updated.

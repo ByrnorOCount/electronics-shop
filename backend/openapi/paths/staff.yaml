@@ -265,3 +265,72 @@
         description: Forbidden. User is not staff.
       "404":
         description: Support ticket not found.
+
+"staff/products/upload-image":
+  post:
+    summary: Upload a staff product image
+    operationId: staffUploadProductImage
+    tags: [Staff]
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [image]
+            properties:
+              image:
+                type: string
+                format: binary
+    responses:
+      "200":
+        description: Uploaded image URL.
+
+"staff/orders/{id}/status":
+  put:
+    summary: Update an order status
+    operationId: staffUpdateOrderStatusStatusRoute
+    tags: [Staff]
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    requestBody:
+      $ref: "../components/requestBodies.yaml#/UpdateOrderStatus"
+    responses:
+      "200":
+        description: Order status updated.
+
+"staff/support-tickets/{ticketId}/status":
+  put:
+    summary: Update a support ticket status
+    operationId: staffUpdateSupportTicketStatus
+    tags: [Staff]
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: ticketId
+        required: true
+        schema:
+          type: integer
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            properties:
+              status:
+                type: string
+                enum: [Open, In Progress, Closed]
+    responses:
+      "200":
+        description: Ticket status updated.

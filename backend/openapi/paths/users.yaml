@@ -42,21 +42,24 @@
       "401":
         description: Invalid credentials.
 
-"users/verify-email/{token}":
-  get:
+"users/verify-email":
+  post:
     summary: Verify a user's email address
-    description: Verifies a user's email using the token sent during registration.
+    description: Verifies a user's email using the token supplied in the request body.
     operationId: verifyEmail
     tags:
       - Users
     security: []
-    parameters:
-      - in: path
-        name: token
-        required: true
-        schema:
-          type: string
-        description: The email verification token.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [token]
+            properties:
+              token:
+                type: string
     responses:
       "200":
         description: Email verified successfully. The user can now log in.
@@ -85,21 +88,14 @@
       "400":
         description: Bad Request (e.g., invalid email format).
 
-"users/reset-password/{token}":
+"users/reset-password":
   post:
     summary: Reset password with a token
-    description: Sets a new password for a user using a valid reset token.
+    description: Sets a new password using a reset token supplied in the request body.
     operationId: resetPassword
     tags:
       - Users
     security: []
-    parameters:
-      - in: path
-        name: token
-        required: true
-        schema:
-          type: string
-        description: The password reset token from the email link.
     requestBody:
       required: true
       content:
@@ -150,13 +146,20 @@
       "401":
         description: Unauthorized.
 
-"users/me/password":
+"users/me/saved-checkout":
+  get:
+    summary: Get saved checkout information
+    operationId: getSavedCheckoutInformation
+    tags: [User Profile]
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Saved checkout records.
   put:
-    summary: Change current user's password
-    description: Updates the password for the currently authenticated user. The new password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.
-    operationId: changePassword
-    tags:
-      - User Profile
+    summary: Save checkout information
+    operationId: saveCheckoutInformation
+    tags: [User Profile]
     security:
       - bearerAuth: []
     requestBody:
@@ -164,9 +167,7 @@
       content:
         application/json:
           schema:
-            $ref: "../components/schemas.yaml#/ChangePasswordRequest"
+            type: object
     responses:
       "200":
-        description: Password changed successfully.
-      "400":
-        description: Bad request (e.g., missing fields, weak new password).
+        description: Checkout information saved.
