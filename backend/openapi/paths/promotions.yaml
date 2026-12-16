@@ -1,0 +1,80 @@
+"promotions/active":
+  get:
+    summary: List active promotional campaigns
+    operationId: getActivePromotions
+    tags:
+      - Promotions
+    security: []
+    responses:
+      "200":
+        description: Active campaigns.
+
+"promotions/validate":
+  post:
+    summary: Validate a promo code against the user's cart
+    operationId: validatePromotion
+    tags:
+      - Promotions
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Validated discount.
+      "400":
+        description: Campaign is inactive or the cart is not eligible.
+
+"promotions/loyalty":
+  get:
+    summary: Get the user's loyalty tier and point balance
+    operationId: getLoyaltyStatus
+    tags:
+      - Promotions
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Loyalty status.
+
+"promotions/campaigns":
+  get:
+    summary: List all campaigns
+    operationId: getPromotions
+    tags:
+      - Promotions
+    security:
+      - bearerAuth: []
+  post:
+    summary: Create a promotional campaign
+    operationId: createPromotion
+    tags:
+      - Promotions
+    security:
+      - bearerAuth: []
+
+"promotions/campaigns/{campaignId}":
+  put:
+    summary: Update a promotional campaign
+    operationId: updatePromotion
+    tags:
+      - Promotions
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: campaignId
+        required: true
+        schema:
+          type: integer
+  delete:
+    summary: Delete a promotional campaign
+    operationId: deletePromotion
+    tags:
+      - Promotions
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: campaignId
+        required: true
+        schema:
+          type: integer

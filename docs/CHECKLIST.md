@@ -395,12 +395,12 @@ This section lists tasks for future development cycles, based on the expanded re
 
 ### **Promotions & Loyalty**
 
-- [ ] **Promotional Campaigns:**
-  - [ ] Allow administrators to create, edit, activate, and deactivate promotional codes.
-  - [ ] Configure discounts and campaign eligibility rules.
-  - [ ] Apply eligible promotional codes during checkout and show the discount to customers.
-  - [ ] Award and redeem loyalty points for eligible purchases.
-  - [ ] Show customers their loyalty points and available rewards.
+- [x] **Promotional Campaigns:**
+  - [x] Allow administrators to create, edit, activate, and deactivate promotional codes.
+  - [x] Configure discounts and campaign eligibility rules.
+  - [x] Apply eligible promotional codes during checkout and show the discount to customers.
+  - [x] Award and redeem loyalty points for eligible purchases.
+  - [x] Show customers their loyalty points and available rewards.
 
 ### **AI Chatbot Support**
 
