@@ -35,6 +35,7 @@ import AdminCategoriesPage from "./features/admin/AdminCategoriesPage";
 import AdminUsersPage from "./features/admin/AdminUsersPage";
 import AdminAnalyticsPage from "./features/admin/AdminAnalyticsPage";
 import AdminLogsPage from "./features/admin/AdminLogsPage";
+import ComparePage from "./features/products/ComparePage";
 import AdminPromotionsPage from "./features/admin/AdminPromotionsPage";
 import { useAppDispatch } from "./store/hooks";
 import { checkAuthStatus } from "./features/auth/authSlice";
@@ -88,6 +89,7 @@ function App() {
             <Route index element={<HomePage />} />
             <Route path="products" element={<ProductsPage />} />
             <Route path="products/:id" element={<ProductDetailPage />} />
+            <Route path="compare" element={<ComparePage />} />
             <Route path="cart" element={<CartPage />} />
             {/* Checkout and order pages are protected */}
             <Route
