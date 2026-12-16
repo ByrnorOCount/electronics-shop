@@ -7,8 +7,12 @@ import Pagination from "../../components/ui/Pagination";
 import { productService } from "../../api";
 import { useDebounce } from "../../hooks/useDebounce";
 import Spinner from "../../components/ui/Spinner";
+import ComparisonTray from "./components/ComparisonTray";
+import { useProductComparison } from "./useProductComparison";
 
 const ProductsPage = () => {
+  const { comparisonIds, toggleComparison, clearComparison } =
+    useProductComparison();
   const {
     data: productData,
     isLoading,
@@ -138,7 +142,15 @@ const ProductsPage = () => {
       ) : products && products.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard
+              key={product.id}
+              product={product}
+              isComparisonSelected={comparisonIds.includes(product.id)}
+              onComparisonToggle={(selectedProduct) =>
+                toggleComparison(selectedProduct.id)
+              }
+              comparisonLimitReached={comparisonIds.length >= 4}
+            />
           ))}
         </div>
       ) : (
@@ -146,6 +158,10 @@ const ProductsPage = () => {
           No products found matching your criteria.
         </p>
       )}
+      <ComparisonTray
+        comparisonIds={comparisonIds}
+        clearComparison={clearComparison}
+      />
       <Pagination
         currentPage={currentPage}
         totalPages={totalPages}

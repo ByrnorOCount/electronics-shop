@@ -9,6 +9,8 @@ import { useWishlistActions } from "../wishlist/useWishlistActions";
 import ProductCard from "./components/ProductCard";
 import Spinner from "../../components/ui/Spinner";
 import ChatbotWidget from "../chatbot/ChatbotWidget";
+import ComparisonTray from "./components/ComparisonTray";
+import { useProductComparison } from "./useProductComparison";
 
 const RECENTLY_VIEWED_STORAGE_KEY = "electronics-shop:recently-viewed";
 
@@ -26,6 +28,8 @@ const formatSpecificationValue = (value) => {
 const ProductDetailPage = () => {
   const { id } = useParams();
   const [recentlyViewedProducts, setRecentlyViewedProducts] = useState([]);
+  const { comparisonIds, toggleComparison, clearComparison } =
+    useProductComparison();
   const [reviewData, setReviewData] = useState({
     reviews: [],
     averageRating: 0,
@@ -155,6 +159,16 @@ const ProductDetailPage = () => {
     : false;
   const navigate = useNavigate();
   const [isWishlistHovered, setIsWishlistHovered] = useState(false);
+
+  const handleComparisonToggle = () => {
+    if (!product) return;
+    const result = toggleComparison(product.id);
+    if (!result.changed && result.reason === "limit") {
+      toast.error("You can compare up to 4 products.", {
+        id: "comparison-limit",
+      });
+    }
+  };
 
   const handleAddToCart = async () => {
     if (!product) return;
@@ -309,6 +323,19 @@ const ProductDetailPage = () => {
                 className="bg-green-600 text-white font-bold py-3 px-6 rounded hover:bg-green-700 transition duration-300 flex-1 text-center disabled:bg-gray-400 disabled:cursor-not-allowed"
               >
                 {product.stock === 0 ? "Out of Stock" : "Add to Cart"}
+              </button>
+              <button
+                type="button"
+                onClick={handleComparisonToggle}
+                className={`font-bold py-3 px-6 rounded flex-1 text-center ${
+                  comparisonIds.includes(product.id)
+                    ? "bg-indigo-100 text-indigo-700"
+                    : "bg-indigo-600 text-white hover:bg-indigo-700"
+                }`}
+              >
+                {comparisonIds.includes(product.id)
+                  ? "Added to Comparison"
+                  : "Compare"}
               </button>
               {isWishlisted ? (
                 <button
@@ -529,6 +556,10 @@ const ProductDetailPage = () => {
           </div>
         </section>
       )}
+      <ComparisonTray
+        comparisonIds={comparisonIds}
+        clearComparison={clearComparison}
+      />
     </div>
   );
 };

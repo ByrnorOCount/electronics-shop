@@ -35,7 +35,13 @@ export function StockAvailabilityLabel({ stock }) {
   );
 }
 
-export default function ProductCard({ product, showStockLabel = false }) {
+export default function ProductCard({
+  product,
+  showStockLabel = false,
+  isComparisonSelected = false,
+  onComparisonToggle,
+  comparisonLimitReached = false,
+}) {
   const token = useAppSelector(selectToken); // Get the token to check if user is logged in
   const wishlistItems = useAppSelector((state) => state.wishlist.items);
   const isWishlisted = wishlistItems.some((item) => item.id === product.id);
@@ -101,6 +107,23 @@ export default function ProductCard({ product, showStockLabel = false }) {
         )}
       </div>
       <div className="p-4">
+        {onComparisonToggle && (
+          <label
+            className="mb-3 flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700"
+            onClick={(event) => {
+              event.stopPropagation();
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={isComparisonSelected}
+              disabled={!isComparisonSelected && comparisonLimitReached}
+              onChange={() => onComparisonToggle(product)}
+              className="h-4 w-4 rounded border-gray-300 text-indigo-600"
+            />
+            {isComparisonSelected ? "Added to compare" : "Add to compare"}
+          </label>
+        )}
         <h3 className="font-bold text-lg truncate">{product.name}</h3>
         {showStockLabel && (
           <div className="mt-2">
