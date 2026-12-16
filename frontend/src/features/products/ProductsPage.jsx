@@ -191,7 +191,9 @@ const ProductsPage = () => {
             (() => {
               const productComparisonType = getProductComparisonType(product);
               const matchingSubcategory = (subcategories || []).find(
-                (subcategory) => subcategory.value === productComparisonType,
+                (subcategory) =>
+                  subcategory.category_id === product.category_id &&
+                  subcategory.value?.endsWith(`:${productComparisonType}`),
               );
               const isUniqueSubcategory =
                 matchingSubcategory &&

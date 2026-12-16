@@ -30,10 +30,21 @@ export const getProducts = async (query = {}) => {
     categoryId = categoryRecord.id;
   }
 
+  let comparisonType = subcategory;
+  if (subcategory && subcategory.includes(":")) {
+    const [subcategoryCategoryId, ...comparisonTypeParts] =
+      subcategory.split(":");
+    const parsedCategoryId = Number(subcategoryCategoryId);
+    if (Number.isInteger(parsedCategoryId) && parsedCategoryId > 0) {
+      categoryId = parsedCategoryId;
+    }
+    comparisonType = comparisonTypeParts.join(":");
+  }
+
   const filters = {
     search,
     category_id: categoryId,
-    comparison_type: subcategory,
+    comparison_type: comparisonType,
     brand,
     is_featured: featured === "true" || featured === true,
     hide_out_of_stock:

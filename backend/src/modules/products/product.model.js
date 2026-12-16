@@ -30,7 +30,7 @@ const buildQuery = (filters = {}) => {
 
   if (filters.comparison_type) {
     query.whereRaw(
-      "products.specifications->>'comparisonType' = ?",
+      "(products.specifications::jsonb ->> 'comparisonType') = ?",
       [filters.comparison_type],
     );
   }
@@ -183,22 +183,24 @@ export const findAllSubcategories = () => {
   return db("products")
     .leftJoin("categories", "products.category_id", "categories.id")
     .whereNotNull("products.specifications")
-    .whereRaw("products.specifications->>'comparisonType' IS NOT NULL")
+    .whereRaw("(products.specifications::jsonb ->> 'comparisonType') IS NOT NULL")
     .select(
       "products.category_id",
       "categories.name as category_name",
-      db.raw("products.specifications->>'comparisonType' as value"),
-      db.raw("products.specifications->>'productType' as label"),
+      db.raw(
+        "products.category_id || ':' || (products.specifications::jsonb ->> 'comparisonType') as value",
+      ),
+      db.raw("(products.specifications::jsonb ->> 'productType') as label"),
     )
     .count("products.id as product_count")
     .groupBy(
       "products.category_id",
       "categories.name",
-      db.raw("products.specifications->>'comparisonType'"),
-      db.raw("products.specifications->>'productType'"),
+      db.raw("(products.specifications::jsonb ->> 'comparisonType')"),
+      db.raw("(products.specifications::jsonb ->> 'productType')"),
     )
     .orderBy("categories.name")
-    .orderByRaw("products.specifications->>'productType'");
+    .orderByRaw("(products.specifications::jsonb ->> 'productType')");
 };
 
 export const findBrowsingContext = (productIds) => {
