@@ -13,6 +13,10 @@ import {
   useProductComparison,
 } from "./useProductComparison";
 import toast from "react-hot-toast";
+import {
+  readProductListPreferences,
+  writeProductListPreferences,
+} from "./productListPreferences";
 
 const ProductsPage = () => {
   const {
@@ -36,17 +40,20 @@ const ProductsPage = () => {
   );
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const rememberedPreferences = useMemo(
+    readProductListPreferences,
+    [],
+  );
   const [pageSize, setPageSize] = useState(() => {
     const urlSize = Number(searchParams.get("limit"));
     if ([12, 24, 48].includes(urlSize)) return urlSize;
-    const storedSize = Number(
-      window.localStorage.getItem("electronics-shop:products-per-page"),
-    );
-    return [12, 24, 48].includes(storedSize) ? storedSize : 12;
+    return rememberedPreferences.limit;
   });
   // Local state for the search input to allow for debouncing
   const [searchTerm, setSearchTerm] = useState(
-    searchParams.get("search") || "",
+    searchParams.has("search")
+      ? searchParams.get("search") || ""
+      : rememberedPreferences.search,
   );
 
   // Derive filters and page from URL search params
@@ -55,14 +62,25 @@ const ProductsPage = () => {
     const hideOutOfStockParam = searchParams.get("hide_out_of_stock");
 
     const currentFilters = {
-      search: searchParams.get("search") || "",
-      category: searchParams.get("category") || "",
-      subcategory: searchParams.get("subcategory") || "",
-      sortBy: searchParams.get("sortBy") || "created_at",
-      sortOrder: searchParams.get("sortOrder") || "desc",
+      search: searchParams.has("search")
+        ? searchParams.get("search") || ""
+        : rememberedPreferences.search,
+      category: searchParams.has("category")
+        ? searchParams.get("category") || ""
+        : rememberedPreferences.category,
+      subcategory: searchParams.has("subcategory")
+        ? searchParams.get("subcategory") || ""
+        : searchParams.has("category")
+          ? ""
+          : rememberedPreferences.subcategory,
+      sortBy: searchParams.get("sortBy") || rememberedPreferences.sortBy,
+      sortOrder:
+        searchParams.get("sortOrder") || rememberedPreferences.sortOrder,
       // Default to true if the param is not present
       hide_out_of_stock:
-        hideOutOfStockParam === null ? true : hideOutOfStockParam === "true",
+        hideOutOfStockParam === null
+          ? rememberedPreferences.hide_out_of_stock
+          : hideOutOfStockParam === "true",
     };
     return { filters: currentFilters, currentPage: page };
   }, [searchParams]);
@@ -132,10 +150,6 @@ const ProductsPage = () => {
 
   const handlePageSizeChange = (newPageSize) => {
     setPageSize(newPageSize);
-    window.localStorage.setItem(
-      "electronics-shop:products-per-page",
-      String(newPageSize),
-    );
     const params = new URLSearchParams(searchParams);
     params.delete("page");
     if (newPageSize === 12) {
@@ -157,6 +171,13 @@ const ProductsPage = () => {
     // Fetch products whenever filters or page changes
     fetchProducts({ ...filters, page: currentPage, limit: pageSize });
   }, [filters, currentPage, pageSize, fetchProducts]);
+
+  useEffect(() => {
+    writeProductListPreferences({
+      ...filters,
+      limit: pageSize,
+    });
+  }, [filters, pageSize]);
 
   const products = productData?.products;
   const totalPages = productData?.totalPages;
