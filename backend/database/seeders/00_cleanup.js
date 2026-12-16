@@ -7,6 +7,9 @@ export async function seed(knex) {
   // List of tables to truncate. Order matters due to foreign key constraints.
   // Tables with foreign keys pointing to other tables should be truncated first.
   const tablesToTruncate = [
+    "loyalty_point_transactions",
+    "promotional_campaign_uses",
+    "promotional_campaigns",
     "support_ticket_replies",
     "order_items",
     "cart_items",
