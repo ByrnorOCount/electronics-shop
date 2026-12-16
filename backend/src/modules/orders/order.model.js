@@ -284,7 +284,8 @@ export const createOrderFromCartInTransaction = (
   deliveryZone = null,
   shippingFeeUSD = 0,
   shippingAddressDetails = null,
-  shippingQuote = null
+  shippingQuote = null,
+  checkoutOptions = null
 ) => {
   return db.transaction(async (trx) => {
     // 1. Get cart items for the user within the transaction.
@@ -343,7 +344,8 @@ export const createOrderFromCartInTransaction = (
       shippingFeeUSD,
       trx,
       shippingAddressDetails,
-      shippingQuote
+      shippingQuote,
+      checkoutOptions
     );
 
     // The transaction will be committed automatically if no errors are thrown.
@@ -365,7 +367,8 @@ export const processStripeCheckoutEvent = (
   deliveryZone,
   shippingFeeUSD,
   shippingAddressDetails,
-  shippingQuote
+  shippingQuote,
+  checkoutOptions
 ) => {
   return db.transaction(async (trx) => {
     const existingOrder = await trx("orders")
@@ -483,7 +486,8 @@ export const processStripeCheckoutEvent = (
         shippingFeeUSD,
         trx,
         shippingAddressDetails,
-        shippingQuote
+        shippingQuote,
+        checkoutOptions
       );
 
       await trx("stripe_payment_events")

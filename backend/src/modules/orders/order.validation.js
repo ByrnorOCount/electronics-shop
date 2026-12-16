@@ -24,6 +24,8 @@ export const createOrder = {
         'This endpoint only supports "cod" (Cash on Delivery). For online payments, please use the create-payment-session endpoint.',
     }),
     otp: Joi.string().length(6).pattern(/^\d+$/).required(),
+    promoCode: Joi.string().trim().uppercase().min(3).max(32).allow(null, ""),
+    pointsToRedeem: Joi.number().integer().min(100).allow(0),
   }),
 };
 
@@ -32,6 +34,8 @@ export const createPaymentSession = {
     paymentMethod: Joi.string().valid("stripe").required(),
     address: shippingAddress.required(),
     zone: deliveryZone,
+    promoCode: Joi.string().trim().uppercase().min(3).max(32).allow(null, ""),
+    pointsToRedeem: Joi.number().integer().min(100).allow(0),
   }),
 };
 

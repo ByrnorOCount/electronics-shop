@@ -36,7 +36,7 @@ export const generateCheckoutOtp = async (req, res) => {
  */
 export const createPaymentSession = async (req, res, next) => {
   // 'stripe'
-  const { paymentMethod, address, zone } = req.body;
+  const { paymentMethod, address, zone, promoCode, pointsToRedeem } = req.body;
   const userId = req.user.id;
 
   try {
@@ -44,7 +44,9 @@ export const createPaymentSession = async (req, res, next) => {
       paymentMethod,
       userId,
       address,
-      zone
+      zone,
+      promoCode,
+      pointsToRedeem
     );
     res.status(httpStatus.OK).json(new ApiResponse(httpStatus.OK, paymentData));
   } catch (error) {
@@ -70,7 +72,7 @@ export const preflightCheckout = async (req, res, next) => {
  * @access Private
  */
 export const createOrder = async (req, res, next) => {
-  const { address, paymentMethod, otp, zone } = req.body;
+  const { address, paymentMethod, otp, zone, promoCode, pointsToRedeem } = req.body;
   const userId = req.user.id;
 
   try {
@@ -78,7 +80,9 @@ export const createOrder = async (req, res, next) => {
       userId,
       address,
       otp,
-      zone
+      zone,
+      promoCode,
+      pointsToRedeem
     );
     res
       .status(httpStatus.CREATED)

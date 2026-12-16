@@ -3,6 +3,7 @@ import { createNotification } from "../../modules/notifications/notification.ser
 import logger from "../../config/logger.js";
 import ApiError from "../utils/ApiError.js";
 import httpStatus from "http-status";
+import * as promotionModel from "../../modules/promotions/promotion.model.js";
 
 /**
  * Creates an order from cart items within a provided database transaction.
@@ -26,7 +27,8 @@ export const createOrderFromCart = async (
   shippingFeeUSD = 0,
   trx,
   shippingAddressDetails = null,
-  shippingQuote = null
+  shippingQuote = null,
+  checkoutOptions = null
 ) => {
   logger.info("Attempting to create order from cart within transaction.", {
     userId,
@@ -56,7 +58,7 @@ export const createOrderFromCart = async (
     );
   }
 
-  let totalAmount = shippingFeeUSD;
+  let subtotalAmount = 0;
   const stockUpdates = [];
 
   for (const item of cartItems) {
@@ -73,13 +75,24 @@ export const createOrderFromCart = async (
         `Not enough stock for '${item.name}'. Only ${item.stock} left, but you have ${item.quantity} in your cart.`
       );
     }
-    totalAmount += item.price * item.quantity;
+    subtotalAmount += item.price * item.quantity;
     // Prepare stock update promise
     stockUpdates.push(
       trx("products")
         .where({ id: item.product_id })
         .decrement("stock", item.quantity)
     );
+  }
+
+  const discountAmount = Number(checkoutOptions?.discountAmount || 0);
+  const pointsToRedeem = Number(checkoutOptions?.pointsToRedeem || 0);
+  const loyaltyDiscount = Math.min(subtotalAmount, pointsToRedeem / 100);
+  const totalDiscount = Math.min(subtotalAmount, discountAmount + loyaltyDiscount);
+  const pointsReward = Number(checkoutOptions?.pointsReward || 0);
+  const totalAmount = Math.max(0, subtotalAmount - totalDiscount) + shippingFeeUSD;
+
+  if (pointsToRedeem > 0) {
+    await promotionModel.redeemPointsInTransaction(userId, pointsToRedeem, trx);
   }
 
   // 1. Create the order record.
@@ -112,6 +125,28 @@ export const createOrderFromCart = async (
     price: item.price,
   }));
   await trx("order_items").insert(orderItemsToInsert);
+
+  if (checkoutOptions?.campaignId) {
+    await trx("promotional_campaign_uses").insert({
+      campaign_id: checkoutOptions.campaignId,
+      user_id: userId,
+      order_id: order.id,
+      discount_amount: totalDiscount,
+    });
+    await trx("promotional_campaigns")
+      .where({ id: checkoutOptions.campaignId })
+      .increment("used_count", 1);
+  }
+
+  const purchasePoints = Math.floor(subtotalAmount / 10);
+  const earnedPoints = purchasePoints + pointsReward;
+  await promotionModel.awardPointsInTransaction(
+    trx,
+    userId,
+    order.id,
+    earnedPoints,
+    "Earned points for an eligible purchase"
+  );
 
   // 3. Decrement product stock for all items.
   await Promise.all(stockUpdates);

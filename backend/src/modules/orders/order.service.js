@@ -13,6 +13,7 @@ import {
 import logger from "../../config/logger.js";
 import ApiError from "../../core/utils/ApiError.js";
 import env from "../../config/env.js";
+import * as promotionService from "../promotions/promotion.service.js";
 
 const stripe = new Stripe(env.STRIPE_SECRET_KEY);
 const stripeSessionCache = new Map();
@@ -44,7 +45,8 @@ const createStripeSession = async (
   cartItems,
   userId,
   shippingAddress,
-  shippingQuote
+  shippingQuote,
+  checkoutOptions = null
 ) => {
   // --- Preliminary Stock Check ---
   // This provides a better UX by failing early if something is out of stock.
@@ -67,6 +69,32 @@ const createStripeSession = async (
     }
   }
   // --- End of Preliminary Stock Check ---
+
+  let discountOptions = [];
+  if (checkoutOptions?.discountAmount > 0) {
+    const coupon = await stripe.coupons.create({
+      ...(checkoutOptions.discountType === "percent"
+        ? { percent_off: Number(checkoutOptions.discountPercent || 10) }
+        : {
+            amount_off: Math.round(
+              checkoutOptions.discountAmount * 100
+            ),
+            currency: "usd",
+          }),
+      duration: "once",
+      metadata: { source: "electronics-shop-campaign" },
+    });
+    discountOptions = [{ coupon: coupon.id }];
+  }
+  if (checkoutOptions?.loyaltyDiscount > 0) {
+    const pointsCoupon = await stripe.coupons.create({
+      amount_off: Math.round(checkoutOptions.loyaltyDiscount * 100),
+      currency: "usd",
+      duration: "once",
+      metadata: { source: "electronics-shop-loyalty" },
+    });
+    discountOptions.push({ coupon: pointsCoupon.id });
+  }
 
   const session = await stripe.checkout.sessions.create({
     payment_method_types: ["card"],
@@ -94,6 +122,7 @@ const createStripeSession = async (
       },
     ],
     mode: "payment",
+    discounts: discountOptions,
     success_url: `${env.FRONTEND_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${env.FRONTEND_URL}/checkout`,
     metadata: {
@@ -116,6 +145,11 @@ const createStripeSession = async (
       shippingParcelLength: String(shippingQuote.parcel?.length || 0),
       shippingParcelWidth: String(shippingQuote.parcel?.width || 0),
       shippingParcelHeight: String(shippingQuote.parcel?.height || 0),
+      campaignId: String(checkoutOptions?.campaignId || ""),
+      discountAmount: String(checkoutOptions?.discountAmount || 0),
+      pointsToRedeem: String(checkoutOptions?.pointsToRedeem || 0),
+      pointsReward: String(checkoutOptions?.pointsReward || 0),
+      loyaltyDiscount: String(checkoutOptions?.loyaltyDiscount || 0),
     },
   });
   await orderModel.trackStripeCheckoutSession(session);
@@ -138,7 +172,9 @@ export const createOnlinePaymentSession = async (
   paymentMethod,
   userId,
   address,
-  zone = "local"
+  zone = "local",
+  promoCode,
+  pointsToRedeem = 0
 ) => {
   const preflight = await orderModel.preflightCartInTransaction(userId);
   if (preflight.cartItems.length === 0) {
@@ -174,11 +210,18 @@ export const createOnlinePaymentSession = async (
     address,
     zone
   );
+  const checkoutOptions = await promotionService.validateCheckoutOptions(
+    userId,
+    promoCode,
+    pointsToRedeem,
+    cartItems
+  );
   const paymentData = await paymentHandler(
     cartItems,
     userId,
     shippingQuote.address,
-    shippingQuote
+    shippingQuote,
+    checkoutOptions
   );
   return { ...paymentData, paymentMethod };
 };
@@ -194,7 +237,9 @@ export const createCodOrder = async (
   userId,
   address,
   otp,
-  zone = "local"
+  zone = "local",
+  promoCode,
+  pointsToRedeem = 0
 ) => {
   const user = await orderModel.findUserById(userId);
   const isOtpValid =
@@ -227,6 +272,12 @@ export const createCodOrder = async (
     address,
     zone
   );
+  const checkoutOptions = await promotionService.validateCheckoutOptions(
+    userId,
+    promoCode,
+    pointsToRedeem,
+    preflight.cartItems
+  );
   const newOrder = await orderModel.createOrderFromCartInTransaction(
     userId,
     shippingQuote.address.fullAddress,
@@ -235,7 +286,8 @@ export const createCodOrder = async (
     zone,
     shippingQuote.shippingFeeUSD,
     shippingQuote.address,
-    shippingQuote
+    shippingQuote,
+    checkoutOptions
   );
 
   await orderModel.clearUserOtp(userId);
@@ -286,6 +338,13 @@ export const processStripeCheckoutEvent = (
   const userId = Number(metadata.userId);
   const shippingAddress =
     shippingAddressDetails?.fullAddress || metadata.shippingAddress;
+  const checkoutOptions = {
+    campaignId: metadata.campaignId ? Number(metadata.campaignId) : null,
+    discountAmount: Number(metadata.discountAmount || 0),
+    pointsToRedeem: Number(metadata.pointsToRedeem || 0),
+    pointsReward: Number(metadata.pointsReward || 0),
+    loyaltyDiscount: Number(metadata.loyaltyDiscount || 0),
+  };
 
   return orderModel.processStripeCheckoutEvent(
     eventId,
@@ -299,7 +358,8 @@ export const processStripeCheckoutEvent = (
     metadata.shippingZone || null,
     Number(metadata.shippingFeeUSD || 0),
     shippingAddressDetails,
-    shippingQuote
+    shippingQuote,
+    checkoutOptions
   );
 };
 
