@@ -68,6 +68,24 @@ export const getProductCategories = async (req, res, next) => {
   }
 };
 
+export const getProductSubcategories = async (req, res, next) => {
+  try {
+    const subcategories =
+      await productService.getProductSubcategories();
+    res
+      .status(httpStatus.OK)
+      .json(
+        new ApiResponse(
+          httpStatus.OK,
+          subcategories,
+          "Product subcategories retrieved successfully.",
+        ),
+      );
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getRecommendations = async (req, res, next) => {
   try {
     const products = await productService.getRecommendations({

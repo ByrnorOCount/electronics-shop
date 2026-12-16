@@ -28,6 +28,13 @@ const buildQuery = (filters = {}) => {
     query.where({ category_id: filters.category_id });
   }
 
+  if (filters.comparison_type) {
+    query.whereRaw(
+      "products.specifications->>'comparisonType' = ?",
+      [filters.comparison_type],
+    );
+  }
+
   if (filters.brand) {
     query.where({ brand: filters.brand });
   }
@@ -170,6 +177,28 @@ export const findByIdsForUpdate = (ids, trx) => {
  */
 export const findAllCategories = () => {
   return db("categories").orderBy("name", "asc");
+};
+
+export const findAllSubcategories = () => {
+  return db("products")
+    .leftJoin("categories", "products.category_id", "categories.id")
+    .whereNotNull("products.specifications")
+    .whereRaw("products.specifications->>'comparisonType' IS NOT NULL")
+    .select(
+      "products.category_id",
+      "categories.name as category_name",
+      db.raw("products.specifications->>'comparisonType' as value"),
+      db.raw("products.specifications->>'productType' as label"),
+    )
+    .count("products.id as product_count")
+    .groupBy(
+      "products.category_id",
+      "categories.name",
+      db.raw("products.specifications->>'comparisonType'"),
+      db.raw("products.specifications->>'productType'"),
+    )
+    .orderBy("categories.name")
+    .orderByRaw("products.specifications->>'productType'");
 };
 
 export const findBrowsingContext = (productIds) => {

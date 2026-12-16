@@ -14,6 +14,7 @@ export const getProducts = async (query = {}) => {
     brand,
     featured,
     hide_out_of_stock,
+    subcategory,
     page = 1,
     limit = 12,
     sortBy = "created_at",
@@ -32,6 +33,7 @@ export const getProducts = async (query = {}) => {
   const filters = {
     search,
     category_id: categoryId,
+    comparison_type: subcategory,
     brand,
     is_featured: featured === "true" || featured === true,
     hide_out_of_stock:
@@ -213,6 +215,10 @@ export const submitProductReview = async (
  */
 export const getProductCategories = async () => {
   return productModel.findAllCategories();
+};
+
+export const getProductSubcategories = async () => {
+  return productModel.findAllSubcategories();
 };
 
 export const getRecommendations = async ({

@@ -3,6 +3,7 @@ import {
   getProducts,
   getProductById,
   getProductCategories,
+  getProductSubcategories,
 } from "./product.controller.js";
 import validate from "../../core/middlewares/validation.middleware.js";
 import * as productValidation from "./product.validation.js";
@@ -23,6 +24,9 @@ router.get("/", validate(productValidation.getProducts), getProducts);
 
 // GET /api/products/categories - Get all product categories
 router.get("/categories", getProductCategories);
+
+// GET /api/products/subcategories - Get comparison subcategories
+router.get("/subcategories", getProductSubcategories);
 
 // GET /api/products/recommendations - Personalized product suggestions
 router.get(
