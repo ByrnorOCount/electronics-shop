@@ -29,6 +29,12 @@ const staffManagementSections = [
 
 const adminManagementSections = [
   {
+    name: "Promotional Campaigns",
+    description: "Create promo codes, discounts, eligibility rules, and loyalty rewards.",
+    link: "/admin/promotions",
+    icon: "tag",
+  },
+  {
     name: "Manage Users",
     description: "View, edit roles, and manage all registered users.",
     link: "/admin/users",

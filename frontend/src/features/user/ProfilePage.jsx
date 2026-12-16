@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import Modal from "../../components/ui/Modal";
 import Button from "../../components/ui/Button";
 import Icon from "../../components/ui/Icon";
+import { promotionService } from "../../api";
 import ProductCard from "../products/components/ProductCard";
 import { productService } from "../../api";
 
@@ -15,6 +16,7 @@ export default function ProfilePage() {
   const { user } = useAppSelector((state) => state.auth);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [recommendedProducts, setRecommendedProducts] = useState([]);
+  const [loyaltyStatus, setLoyaltyStatus] = useState(null);
 
   useEffect(() => {
     let isCurrentPage = true;
@@ -45,6 +47,20 @@ export default function ProfilePage() {
       isCurrentPage = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (user?.role?.toLowerCase() !== "customer") return () => {};
+    promotionService
+      .getLoyaltyStatus()
+      .then((status) => {
+        if (active) setLoyaltyStatus(status);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const handleLogout = () => {
     dispatch(logout());
@@ -128,6 +144,18 @@ export default function ProfilePage() {
             {user.loyalty_next_tier
               ? `${user.orders_to_next_tier} more eligible ${user.orders_to_next_tier === 1 ? "order" : "orders"} to ${user.loyalty_next_tier}`
               : "Highest tier reached"}
+          </p>
+        </section>
+      )}
+
+      {loyaltyStatus && (
+        <section className="mb-8 rounded-lg border border-amber-200 bg-amber-50 px-5 py-4">
+          <p className="text-sm font-medium text-amber-900">Loyalty points</p>
+          <p className="text-2xl font-bold text-amber-950">
+            {loyaltyStatus.points} points
+          </p>
+          <p className="mt-1 text-sm text-amber-800">
+            100 points can be redeemed for $1.00 at checkout.
           </p>
         </section>
       )}

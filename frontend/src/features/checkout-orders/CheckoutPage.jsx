@@ -5,7 +5,7 @@ import Button from "../../components/ui/Button";
 import toast from "react-hot-toast";
 import Spinner from "../../components/ui/Spinner";
 import { useOrderActions } from "./useOrderActions";
-import { shippingService, orderService, userService } from "../../api";
+import { shippingService, orderService, userService, promotionService } from "../../api";
 import { useAppSelector } from "../../store/hooks";
 import { useCartActions } from "../cart/useCartActions";
 
@@ -42,6 +42,11 @@ export default function CheckoutPage() {
   const [selectedSavedAddressId, setSelectedSavedAddressId] = useState("");
   const [rememberCheckout, setRememberCheckout] = useState(true);
   const [unavailableItems, setUnavailableItems] = useState([]);
+  const [promoCode, setPromoCode] = useState("");
+  const [promoResult, setPromoResult] = useState(null);
+  const [promoError, setPromoError] = useState("");
+  const [loyalty, setLoyalty] = useState({ points: 0 });
+  const [pointsToRedeem, setPointsToRedeem] = useState(0);
   const cartItems = useAppSelector((state) => state.cart.items);
   const authUser = useAppSelector((state) => state.auth.user);
   const navigate = useNavigate();
@@ -97,6 +102,25 @@ export default function CheckoutPage() {
         if (active) setSavedAddresses([]);
       });
 
+    return () => {
+      active = false;
+    };
+  }, [authUser]);
+
+  useEffect(() => {
+    let active = true;
+    if (!authUser) {
+      setLoyalty({ points: 0 });
+      return () => {
+        active = false;
+      };
+    }
+    promotionService
+      .getLoyaltyStatus()
+      .then((status) => {
+        if (active) setLoyalty(status);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -312,6 +336,21 @@ export default function CheckoutPage() {
     }
   };
 
+  const handleApplyPromo = async (event) => {
+    event.preventDefault();
+    setPromoError("");
+    setPromoResult(null);
+    try {
+      setPromoResult(
+        await promotionService.validateCampaign(promoCode),
+      );
+    } catch (err) {
+      setPromoError(
+        err.response?.data?.message || "Unable to apply this promo code.",
+      );
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (unavailableItems.length > 0) {
@@ -346,6 +385,8 @@ export default function CheckoutPage() {
       zone,
       paymentMethod,
       otp,
+      promoCode: promoResult?.code || "",
+      pointsToRedeem,
     });
   };
 
@@ -703,6 +744,54 @@ export default function CheckoutPage() {
               >
                 Try again
               </button>
+            )}
+          </div>
+
+          <div>
+            <h2 className="text-xl font-semibold mb-4">Promotion & Loyalty</h2>
+            <form onSubmit={handleApplyPromo} className="flex gap-2">
+              <input
+                value={promoCode}
+                onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
+                placeholder="Promo code"
+                className="min-w-0 flex-1 rounded-md border-gray-300 shadow-sm"
+              />
+              <Button type="submit" variant="secondary" size="sm">
+                Apply
+              </Button>
+            </form>
+            {promoError && (
+              <p className="mt-2 text-sm text-red-600">{promoError}</p>
+            )}
+            {promoResult && (
+              <p className="mt-2 text-sm text-green-700">
+                {promoResult.name}: ${promoResult.discountAmount.toFixed(2)} off
+              </p>
+            )}
+            {loyalty.points >= 100 && (
+              <label className="mt-4 flex items-center justify-between gap-3 rounded-md border p-3 text-sm">
+                <span>
+                  Redeem loyalty points
+                  <span className="block text-xs text-gray-500">
+                    {loyalty.points} points available · 100 points = $1
+                  </span>
+                </span>
+                <select
+                  value={pointsToRedeem}
+                  onChange={(event) => setPointsToRedeem(Number(event.target.value))}
+                  className="rounded-md border-gray-300"
+                >
+                  <option value={0}>No redemption</option>
+                  {Array.from(
+                    { length: Math.floor(loyalty.points / 100) },
+                    (_, index) => (index + 1) * 100,
+                  ).map((points) => (
+                    <option key={points} value={points}>
+                      {points} points (-${(points / 100).toFixed(2)})
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
           </div>
 

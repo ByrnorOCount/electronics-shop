@@ -12,6 +12,7 @@ const staffLinks = [
 ];
 
 const adminLinks = [
+  { name: "Promotions", to: "/admin/promotions", icon: "tag" },
   { name: "Manage Users", to: "/admin/users", icon: "users" },
   { name: "Manage Categories", to: "/admin/categories", icon: "tag" },
   { name: "Site Analytics", to: "/admin/analytics", icon: "bar-chart-2" },

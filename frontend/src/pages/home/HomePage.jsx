@@ -1,12 +1,44 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Hero from "./Hero";
 import FeaturedGrid from "../../features/products/components/FeaturedGrid";
 import Newsletter from "../../features/newsletter/Newsletter";
+import { promotionService } from "../../api";
 
 export default function HomePage() {
+  const [campaigns, setCampaigns] = useState([]);
+  useEffect(() => {
+    let active = true;
+    promotionService
+      .getActiveCampaigns()
+      .then((items) => {
+        if (active) setCampaigns(items);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
     <>
       <Hero />
+
+      {campaigns.length > 0 && (
+        <section className="bg-indigo-700 text-white">
+          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="font-semibold">Active promotions</p>
+            <div className="flex flex-wrap gap-2">
+              {campaigns.map((campaign) => (
+                <span
+                  key={campaign.id}
+                  className="rounded-full bg-white/15 px-3 py-1 text-sm"
+                >
+                  {campaign.code} — {campaign.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="max-w-6xl mx-auto px-4 py-8">
         {/* Featured products */}
