@@ -749,17 +749,28 @@ export default function CheckoutPage() {
 
           <div>
             <h2 className="text-xl font-semibold mb-4">Promotion & Loyalty</h2>
-            <form onSubmit={handleApplyPromo} className="flex gap-2">
+            <div className="flex gap-2">
               <input
                 value={promoCode}
                 onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
                 placeholder="Promo code"
                 className="min-w-0 flex-1 rounded-md border-gray-300 shadow-sm"
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    handleApplyPromo(event);
+                  }
+                }}
               />
-              <Button type="submit" variant="secondary" size="sm">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleApplyPromo}
+              >
                 Apply
               </Button>
-            </form>
+            </div>
             {promoError && (
               <p className="mt-2 text-sm text-red-600">{promoError}</p>
             )}
