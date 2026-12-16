@@ -297,6 +297,254 @@ export async function seed(knex) {
     },
   };
 
+  const comparisonTypeById = {
+    1: "single-board-computer",
+    5: "single-board-computer",
+    9: "single-board-computer",
+    13: "single-board-computer",
+    30: "single-board-computer",
+    2: "microcontroller-board",
+    6: "microcontroller-board",
+    10: "microcontroller-board",
+    14: "microcontroller-board",
+    17: "microcontroller-board",
+    29: "microcontroller-board",
+    32: "microcontroller-board",
+    33: "microcontroller-board",
+    22: "relay-module",
+    25: "logic-level-shifter",
+    36: "current-sensor",
+    43: "mosfet-driver",
+    46: "temperature-sensor",
+    3: "battery",
+    7: "power-supply",
+    11: "battery-charger",
+    15: "voltage-converter",
+    18: "solar-panel",
+    26: "battery-connector",
+    34: "power-trigger",
+    38: "power-adapter",
+    48: "cooling-fan",
+    50: "bench-power-supply",
+    4: "power-adapter",
+    8: "breadboard",
+    12: "jumper-wires",
+    16: "storage-card",
+    19: "sensor",
+    20: "servo",
+    21: "display",
+    23: "component-kit",
+    24: "component-kit",
+    27: "cable",
+    28: "adapter",
+    31: "camera",
+    35: "measurement-tool",
+    37: "display",
+    39: "expansion-hat",
+    40: "storage-drive",
+    41: "cable",
+    42: "cable",
+    44: "lighting",
+    45: "breadboard",
+    47: "cooling-accessory",
+    49: "adapter",
+  };
+
+  const comparisonSpecsByType = {
+    "single-board-computer": {
+      productType: "Single-board computer",
+      formFactor: "Compact computer board",
+      primaryUse: "Embedded computing and project control",
+      mounting: "Headers and board standoffs",
+    },
+    "microcontroller-board": {
+      productType: "Microcontroller development board",
+      formFactor: "Compact development board",
+      primaryUse: "Embedded control and electronics projects",
+      mounting: "Breadboard or pin header",
+    },
+    battery: {
+      productType: "Rechargeable battery",
+      formFactor: "Cylindrical or compact pack",
+      primaryUse: "Portable power",
+      mounting: "Battery holder or compatible enclosure",
+    },
+    "power-adapter": {
+      productType: "Power adapter",
+      formFactor: "Wall or external supply",
+      primaryUse: "Device and battery charging",
+      mounting: "Plug-in or bench use",
+    },
+    "power-supply": {
+      productType: "DC power supply",
+      formFactor: "Compact supply module",
+      primaryUse: "Low-voltage electronics",
+      mounting: "Bench or enclosed project",
+    },
+    "battery-charger": {
+      productType: "Battery charging module",
+      formFactor: "Circuit board module",
+      primaryUse: "Battery charging",
+      mounting: "Project enclosure or soldered wiring",
+    },
+    "voltage-converter": {
+      productType: "Voltage converter",
+      formFactor: "Circuit board module",
+      primaryUse: "Voltage regulation",
+      mounting: "Soldered or enclosed project",
+    },
+    "solar-panel": {
+      productType: "Solar panel",
+      formFactor: "Rigid panel",
+      primaryUse: "Low-power solar charging",
+      mounting: "Outdoor or project fixture",
+    },
+    "battery-connector": {
+      productType: "Battery connector",
+      formFactor: "Connector with leads",
+      primaryUse: "Battery wiring",
+      mounting: "Soldered or crimped connection",
+    },
+    "power-trigger": {
+      productType: "USB-C power trigger",
+      formFactor: "Compact adapter",
+      primaryUse: "Fixed-voltage USB-C power",
+      mounting: "Direct wiring or bench use",
+    },
+    "bench-power-supply": {
+      productType: "Bench power supply module",
+      formFactor: "Compact instrument module",
+      primaryUse: "Adjustable DC bench power",
+      mounting: "Bench or enclosed project",
+    },
+    "cooling-fan": {
+      productType: "Cooling fan",
+      formFactor: "Compact axial fan",
+      primaryUse: "Board or enclosure cooling",
+      mounting: "Screw or adhesive mount",
+    },
+    breadboard: {
+      productType: "Solderless breadboard",
+      formFactor: "Reusable perforated board",
+      primaryUse: "Circuit prototyping",
+      mounting: "Tabletop or project fixture",
+    },
+    "jumper-wires": {
+      productType: "Jumper wire set",
+      formFactor: "Flexible wire bundle",
+      primaryUse: "Breadboard and module connections",
+      mounting: "Push-fit connector",
+    },
+    "storage-card": {
+      productType: "Flash memory card",
+      formFactor: "microSD card",
+      primaryUse: "Operating system or data storage",
+      mounting: "Card slot",
+    },
+    sensor: {
+      productType: "Distance or environmental sensor",
+      formFactor: "Sensor breakout",
+      primaryUse: "Distance measurement",
+      mounting: "Screw or panel mount",
+    },
+    servo: {
+      productType: "Motion servo",
+      formFactor: "Micro servo",
+      primaryUse: "Mechanical positioning",
+      mounting: "Servo horn and screws",
+    },
+    display: {
+      productType: "Display module",
+      formFactor: "Compact panel module",
+      primaryUse: "Project status and graphics",
+      mounting: "Enclosure or panel mount",
+    },
+    "component-kit": {
+      productType: "Electronic component kit",
+      formFactor: "Loose components",
+      primaryUse: "Circuit assembly",
+      mounting: "Breadboard or soldered circuit",
+    },
+    cable: {
+      productType: "Interconnect cable",
+      formFactor: "Flexible cable",
+      primaryUse: "Data or display connection",
+      mounting: "Direct connector fit",
+    },
+    adapter: {
+      productType: "Interface adapter",
+      formFactor: "Compact adapter",
+      primaryUse: "Protocol or interface conversion",
+      mounting: "Direct connector or wire connection",
+    },
+    camera: {
+      productType: "Camera module",
+      formFactor: "Compact board camera",
+      primaryUse: "Computer vision and photography",
+      mounting: "Raspberry Pi CSI connector",
+    },
+    "measurement-tool": {
+      productType: "Digital measurement tool",
+      formFactor: "USB test instrument",
+      primaryUse: "Debugging digital circuits",
+      mounting: "USB and test lead connection",
+    },
+    "expansion-hat": {
+      productType: "Single-board computer expansion board",
+      formFactor: "HAT or PCIe expansion card",
+      primaryUse: "Board storage or I/O expansion",
+      mounting: "Board header or PCIe connector",
+    },
+    "storage-drive": {
+      productType: "Solid-state storage drive",
+      formFactor: "M.2 compact drive",
+      primaryUse: "Compact computer storage",
+      mounting: "M.2 slot",
+    },
+    lighting: {
+      productType: "Addressable lighting",
+      formFactor: "Flexible LED strip",
+      primaryUse: "Programmable indicator lighting",
+      mounting: "Adhesive backing",
+    },
+    "cooling-accessory": {
+      productType: "Cooling accessory",
+      formFactor: "Compact heatsink set",
+      primaryUse: "Passive board cooling",
+      mounting: "Adhesive or mechanical attachment",
+    },
+    "relay-module": {
+      productType: "Relay control module",
+      formFactor: "Circuit board module",
+      primaryUse: "Switching external loads",
+      mounting: "Screw terminals or enclosure",
+    },
+    "logic-level-shifter": {
+      productType: "Logic level shifter",
+      formFactor: "Compact circuit module",
+      primaryUse: "Voltage-level translation",
+      mounting: "Pin headers or soldered wiring",
+    },
+    "current-sensor": {
+      productType: "Current sensor",
+      formFactor: "Sensor breakout",
+      primaryUse: "Voltage and current measurement",
+      mounting: "Breadboard or soldered wiring",
+    },
+    "mosfet-driver": {
+      productType: "MOSFET driver module",
+      formFactor: "Compact switching module",
+      primaryUse: "Motor or high-current load switching",
+      mounting: "Screw terminals or soldered wiring",
+    },
+    "temperature-sensor": {
+      productType: "Temperature sensor",
+      formFactor: "Sensor breakout",
+      primaryUse: "Digital temperature measurement",
+      mounting: "Breadboard or soldered wiring",
+    },
+  };
+
   // Inserts seed entries for featured products
   const products = [
     {
@@ -812,10 +1060,19 @@ export async function seed(knex) {
   ];
 
   await knex("products").insert(
-    products.map((product) => ({
-      ...product,
-      specifications: productSpecifications[product.id],
-    })),
+    products.map((product) => {
+      const comparisonType = comparisonTypeById[product.id];
+      const sharedSpecifications =
+        comparisonSpecsByType[comparisonType] || {};
+      return {
+        ...product,
+        specifications: {
+          comparisonType,
+          ...sharedSpecifications,
+          ...(productSpecifications[product.id] || {}),
+        },
+      };
+    }),
   );
 
   // After seeding, we need to reset the primary key sequence to the max id,
