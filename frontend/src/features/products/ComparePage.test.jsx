@@ -11,6 +11,7 @@ vi.mock("../../api", () => ({
       price: Number(id) * 10,
       stock: 4,
       category_name: "Boards",
+      category_id: 1,
       image_url: `/images/${id}.jpg`,
       specifications: {
         processor: `Processor ${id}`,
@@ -35,5 +36,31 @@ describe("ComparePage", () => {
     expect(screen.getByText("Processor")).toBeInTheDocument();
     expect(screen.getByText("Processor 1")).toBeInTheDocument();
     expect(screen.getByText("Processor 2")).toBeInTheDocument();
+  });
+
+  it("excludes products from unrelated categories", async () => {
+    const { productService } = await import("../../api");
+    productService.getProductById.mockImplementation(async (id) => ({
+      id: Number(id),
+      name: `Product ${id}`,
+      price: Number(id) * 10,
+      stock: 4,
+      category_name: Number(id) === 1 ? "Boards" : "Accessories",
+      category_id: Number(id) === 1 ? 1 : 4,
+      image_url: `/images/${id}.jpg`,
+      specifications: {
+        processor: `Processor ${id}`,
+      },
+    }));
+
+    render(
+      <MemoryRouter initialEntries={["/compare?ids=1,2"]}>
+        <ComparePage />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText(/different categories/i),
+    ).toBeInTheDocument();
   });
 });
