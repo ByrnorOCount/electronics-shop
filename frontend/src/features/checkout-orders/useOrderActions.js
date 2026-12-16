@@ -59,7 +59,14 @@ export const useOrderActions = () => {
    * For 'cod', it creates the order directly.
    * For 'stripe', it redirects to the payment page.
    */
-  const createOrder = async ({ address, zone, paymentMethod, otp }) => {
+  const createOrder = async ({
+    address,
+    zone,
+    paymentMethod,
+    otp,
+    promoCode,
+    pointsToRedeem,
+  }) => {
     setIsLoading(true);
     setError(null);
     try {
@@ -67,7 +74,9 @@ export const useOrderActions = () => {
         const order = await orderService.createCodOrder(
           address,
           otp,
-          zone
+          zone,
+          promoCode,
+          pointsToRedeem
         );
         dispatch(clearCart());
         navigate("/order-confirmation", { state: { order }, replace: true });
@@ -75,7 +84,9 @@ export const useOrderActions = () => {
         const { url } = await orderService.createPaymentSession(
           paymentMethod,
           address,
-          zone
+          zone,
+          promoCode,
+          pointsToRedeem
         );
         window.location.href = url;
       }

@@ -15,12 +15,20 @@ const generateOtp = async () => {
  * @param {string} otp The 6-digit OTP for verification.
  * @returns {Promise<object>} A promise that resolves to the newly created order details.
  */
-const createCodOrder = async (address, otp, zone) => {
+const createCodOrder = async (
+  address,
+  otp,
+  zone,
+  promoCode,
+  pointsToRedeem
+) => {
   const response = await api.post("/orders", {
     address,
     paymentMethod: "cod",
     otp,
     zone,
+    promoCode,
+    pointsToRedeem,
   });
   return response.data.data;
 };
@@ -30,11 +38,19 @@ const createCodOrder = async (address, otp, zone) => {
  * @param {'stripe'} paymentMethod The selected online payment method (e.g., 'stripe').
  * @returns {Promise<{url: string}>} A promise that resolves to an object containing the payment URL.
  */
-const createPaymentSession = async (paymentMethod, address, zone) => {
+const createPaymentSession = async (
+  paymentMethod,
+  address,
+  zone,
+  promoCode,
+  pointsToRedeem
+) => {
   const response = await api.post("/orders/create-payment-session", {
     paymentMethod,
     address,
     zone,
+    promoCode,
+    pointsToRedeem,
   });
   return response.data.data;
 };

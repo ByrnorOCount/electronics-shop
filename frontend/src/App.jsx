@@ -35,6 +35,7 @@ import AdminCategoriesPage from "./features/admin/AdminCategoriesPage";
 import AdminUsersPage from "./features/admin/AdminUsersPage";
 import AdminAnalyticsPage from "./features/admin/AdminAnalyticsPage";
 import AdminLogsPage from "./features/admin/AdminLogsPage";
+import AdminPromotionsPage from "./features/admin/AdminPromotionsPage";
 import { useAppDispatch } from "./store/hooks";
 import { checkAuthStatus } from "./features/auth/authSlice";
 
@@ -205,6 +206,7 @@ function App() {
           <Route path="analytics" element={<AdminAnalyticsPage />} />
           <Route path="logs" element={<AdminLogsPage />} />
           <Route path="users" element={<AdminUsersPage />} />
+          <Route path="promotions" element={<AdminPromotionsPage />} />
         </Route>
       </Routes>
     </>
