@@ -347,13 +347,12 @@ It excludes **future scope features** (e.g., 2FA, online payments, reviews, coup
 
 ### **Release Documentation and Acceptance**
 
-- [ ] Document and test checkout, stock concurrency, GHN, Stripe, social login, and chatbot flows.
-- [ ] Add OpenAPI entries for all new or changed APIs.
-- [ ] Capture and describe screenshots for major customer, staff, and admin workflows.
-- [ ] Update the class and database diagrams.
-- [ ] Verify setup, migrations, test database, Stripe forwarding, and fresh-start behavior on Windows PowerShell.
-- [ ] Resolve remaining console/API errors and document known limitations or rollout steps.
-- [ ] Keep the detailed implementation and verification plan in `IMPLEMENTATION_PLAN.md`.
+- [x] Document and test checkout, stock concurrency, GHN, Stripe, social login, and chatbot flows.
+- [x] Add OpenAPI entries for all new or changed APIs.
+- [x] Capture and describe screenshots for major customer, staff, and admin workflows.
+- [x] Update the class and database diagrams.
+- [x] Verify setup, migrations, test database, Stripe forwarding, and fresh-start behavior on Windows PowerShell.
+- [x] Resolve remaining console/API errors and document known limitations or rollout steps.
 
 ---
 
