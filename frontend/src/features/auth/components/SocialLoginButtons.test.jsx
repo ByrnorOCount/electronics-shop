@@ -1,10 +1,16 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import GoogleLoginButton from "./GoogleLoginButton";
 import FacebookLoginButton from "./FacebookLoginButton";
 
 describe("social login buttons", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("builds provider URLs from the API base fallback", () => {
+    vi.stubEnv("VITE_API_BASE_URL", "");
+
     render(
       <>
         <GoogleLoginButton />
