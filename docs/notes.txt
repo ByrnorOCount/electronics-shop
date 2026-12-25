@@ -195,3 +195,45 @@ improve chatbot: only remove chatbot stylization, dont remove product links aka 
 chatbot ACTIVELY guide products (give an annoying "1" notif on the bottom right floating icon)
 finish the rest of the checklist.md
 perhaps add better location selection with an easy api that gives good info on vietnamese addresses (covered by GHN)
+
+
+Admin
+Two-factor authentication
+Save these recovery codes now. They will not be shown again.
+
+68948-49D61
+41865-3775C
+54B6E-A3D9F
+57264-5CA9B
+92B71-1AA31
+96A6A-C97E3
+69A5A-77D75
+F9BE4-DB9EB
+CCF0B-D4223
+053CC-80798
+
+
+uc-09 not present in the user use case diagrams, make sure every one exists on the diagrams
+page numbers (will be manually done)
+don't separate core and extended, pretend it's a full product
+make a table that separates the two and then treat everything like the same right at the start 1.1, reference so people can tell what your accomplishments were in phase 1 and phase 2 (also 1.2 scope)
+workflow / operations must be consistent
+guest - customer - staff - admin
+extend related requirement to UC-21 and below
+oblierate "core" or "extended" wording, change to diagram for guest - customer - staff - admin each to signify we're a full report
+ch8 needs to reference both phases separately and brought to the front
+e-commerce centric diagrams for sequence diagrams, add more complicated ones (ordering products + order status change, ticket flow, chatbot flow, etc)
+highlight new tables for the database diagram for phase 2
+4.4 -> product-view -> backend -> database like a pyramid
+4.5 delete move to use case detail
+5.1 is 4.4 duplicated for no reason
+5.2 draw protected route maybe within architecture image too
+5.3 draw
+4 needs to cover all of 5 instead actually
+=> Merge 5 into 4 to present info smoothly
+Delete everything in ch6 until the images and descriptions of what was accomplished there
+More tests, up to 100 even, ch7 looks like a whimper
+exclude performance/security tests because local
+review code
+code structure - view - business - database, how they call each other
+have a section that explains why react & nodejs work together and other comparisons so that you can explain why you chose your stack of services
