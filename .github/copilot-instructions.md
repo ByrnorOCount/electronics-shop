@@ -3,4 +3,4 @@
 - Do not suggest Docker or container workflows unless explicitly requested.
 - Refer to CHECKLIST.md and README.md for overviews
 - NEVER COMMIT OR PUSH ON MY BEHALF.
-- Manually edit the file texts yourself, do not use commands to automate edits
+- Use apply patch so I can review the diff changes for every change you make
