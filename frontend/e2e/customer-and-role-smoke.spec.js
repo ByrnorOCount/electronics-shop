@@ -4,14 +4,7 @@ const login = async (page, email) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("Password123!");
-  await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        response.url().endsWith("/api/auth/login") &&
-        response.request().method() === "POST",
-    ),
-    page.getByRole("button", { name: "Login", exact: true }).click(),
-  ]);
+  await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page).toHaveURL(/\/profile$/);
 };
 

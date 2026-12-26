@@ -13,4 +13,28 @@ describe("StockAvailabilityLabel", () => {
     rerender(<StockAvailabilityLabel stock={0} />);
     expect(screen.getByRole("status")).toHaveTextContent("Out of stock");
   });
+
+  it.each([1, 2, 3, 5, 9, 10])(
+    "shows low-stock status for quantity %i",
+    (stock) => {
+      render(<StockAvailabilityLabel stock={stock} />);
+      expect(screen.getByRole("status")).toHaveTextContent(`Only ${stock} left in stock`);
+    },
+  );
+
+  it.each([11, 12, 24, 50, 100, 999])(
+    "shows in-stock status for quantity %i",
+    (stock) => {
+      render(<StockAvailabilityLabel stock={stock} />);
+      expect(screen.getByRole("status")).toHaveTextContent("In stock");
+    },
+  );
+
+  it.each([0, -1, -10, null, undefined, "", "0"])(
+    "shows out-of-stock status for quantity %j",
+    (stock) => {
+      render(<StockAvailabilityLabel stock={stock} />);
+      expect(screen.getByRole("status")).toHaveTextContent("Out of stock");
+    },
+  );
 });
