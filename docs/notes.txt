@@ -237,3 +237,5 @@ exclude performance/security tests because local
 review code
 code structure - view - business - database, how they call each other
 have a section that explains why react & nodejs work together and other comparisons so that you can explain why you chose your stack of services over certain competing services
+
+fix the chatbot so the per-product chat conversation is separate from the bubble
